@@ -282,7 +282,7 @@ test('with hero.png blocked, the creator and a room still work and no error is t
   const { ctx, page } = await openCreator({}, (p) => p.route('**/assets/hero/hero.png', (r) => r.abort()));
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => window.__oq.heroReady), false);
-  assert.equal(await page.locator('.sheet-row').count(), 4);
+  assert.equal(await page.locator('.sheet-row').count(), 5, 'every Face row, Build and Beard included: without the sheet no build is known to lack a beard (brief 19)');
   assert.equal(await previewPixels(page), new Array(56 * 148 * 4).fill(0).join(','), 'no hero is drawn');
   await page.click('.opt[data-key="style"][data-value="fro"]');
   await page.click('#btn-start-game'); await page.click('#btn-skip');
