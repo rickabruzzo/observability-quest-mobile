@@ -343,6 +343,13 @@ OVERLAY_FILES = {  # what is added -> view -> (the painting with it, the paintin
     'glasses': {v: (f'{SET}/HD_glasses_{v}.png', f'{SET}/HD_clean_{v}.png') for v in ('front', 'side')},
     'shades': {v: (f'{SHADES}/HD_shades_{v}.png', f'{SET}/HD_clean_{v}.png') for v in ('front', 'side')},
 }
+# The second build (art brief 10; Rick, 2026-11-29): the female form, called Build on the sheet. Its own 13 bodies,
+# each an edit of the first build's painting with the same neck and feet, and its own face under every hair style.
+# No beard. The back heads are the first build's (no face from behind); the glasses and sunglasses are reused.
+BUILD2 = 'art-drops/2026-11-29-second-build'
+_B2_NAMES = {'toward_l': 'walkF_L', 'toward_r': 'walkF_R', 'away_l': 'walkB_L', 'away_r': 'walkB_R'}
+BODY2_FILES = {name: (f'{BUILD2}/B2_{_B2_NAMES.get(name, name)}.png', view) for name, (_, view) in BODY_FILES.items()}
+FACE2 = {v: f'{BUILD2}/HD_face2_{v}.png' for v in ('front', 'side')}
 HAIR_SCALE = {'fro': 0.78}                         # a hair style cut smaller than it was painted (Rick, 2026-11-16: "Those afros are way too large")
 FRAME = 0.04                                       # a pixel this much darker with the glasses on is frame
 LENS = 0.30                                        # a face pixel darker than this with the sunglasses on is lens or frame
@@ -460,8 +467,8 @@ def _base_mask(view):
     return head_mask(full(BASE[view])[0], NECK[view])
 
 
-def _body(name):
-    path, view = BODY_FILES[name]
+def _body(name, files=None):
+    path, view = (files or BODY_FILES)[name]
     dx, dy = register(view, path)
     phase = (dx % 2, dy % 2)                               # halve on the standing figure's grid, so his head lands on the same pixels
     parts, light = (a.copy() for a in full(path, phase))
@@ -498,6 +505,12 @@ def bodies():
     return {name: _body(name) for name in BODY_FILES}
 
 
+@functools.lru_cache(maxsize=None)
+def bodies2():
+    """The second build's bodies, cut as the first's are: each painting's own head found where it is and lifted off."""
+    return {name: _body(name, BODY2_FILES) for name in BODY2_FILES}
+
+
 def _smaller_hair(parts, light, view, k):
     """A standing figure's painting with its hair at `k` of its size, about the middle of his skull. Nothing is
     drawn: each hair pixel of the smaller hair is a hair pixel of the painting (the nearest one, as every picture
@@ -527,7 +540,11 @@ def _smaller_hair(parts, light, view, k):
 
 
 def _head(view, path, style=None):
-    parts, light = (a.copy() for a in full(path))
+    return _head_from(view, *full(path), style)
+
+
+def _head_from(view, parts, light, style=None):
+    parts, light = parts.copy(), light.copy()
     if style in HAIR_SCALE: parts, light = _smaller_hair(parts, light, view, HAIR_SCALE[style])
     hair = parts == _HAIR
     for ys, xs in _blobs(parts == _SKIN):                                      # a light streak in hair that hangs below the collar reads as
@@ -541,6 +558,46 @@ def _head(view, path, style=None):
 def heads():
     """{style: {view: piece}}: each hair style as a whole clean-shaven head."""
     return {style: {view: _head(view, path, style) for view, path in views.items()} for style, views in HEAD_FILES.items()}
+
+
+@functools.lru_cache(maxsize=None)
+def _on_face2(view, path):
+    """The hair style painted in `path` on her face, at the paintings' own size: her face painting, and wherever
+    the style's painting differs from the clean face, the style's pixels (as Art Claude's approved lineup was
+    made). Then halved, as every painting is."""
+    fp, fl = _source(FACE2[view]); sp, sl = _source(path); cp, cl = _source(f'{SET}/HD_clean_{view}.png')
+    differ = (sp != cp) | (np.abs(sl - cl) > 1e-9)
+    return halve(np.where(differ, sp, fp).astype(np.uint8), np.where(differ, sl, fl))
+
+
+def _no_hair_in_the_air(head, view):
+    """Long hair hangs over his shoulders. Hers are narrower, so the ends that lay on his would hang beside her
+    in the air (art brief 10's hand-back: about 60 specks facing us). Drop the hair below the collar that falls
+    where his standing body is and hers is not."""
+    his, hers = bodies()[view], bodies2()[view]
+    def at_head(b):                                        # the body's pixels, in the head piece's own coordinates
+        out = np.zeros(head['parts'].shape, bool); dx, dy = b['ax'] - head['ax'], b['ay'] - head['ay']
+        ys, xs = np.nonzero(b['parts'] > 0); ys, xs = ys - dy, xs - dx
+        ok = (ys >= 0) & (ys < out.shape[0]) & (xs >= 0) & (xs < out.shape[1]); out[ys[ok], xs[ok]] = True
+        return out
+    rows = np.arange(head['parts'].shape[0])[:, None]
+    drop = (head['parts'] > 0) & at_head(his) & ~at_head(hers) & (rows >= head['ay'] + 2)
+    parts, light = head['parts'].copy(), head['light'].copy(); parts[drop] = 0; light[drop] = 0
+    return {**head, 'parts': parts, 'light': light}
+
+
+@functools.lru_cache(maxsize=None)
+def heads2():
+    """{style: {view: piece}}: her heads. Facing us and in profile, each hair style on her face; from behind, his
+    (the same piece: there is no face)."""
+    one, out = heads(), {}
+    for style, views in HEAD_FILES.items():
+        out[style] = {}
+        for view, path in views.items():
+            if view == 'back': out[style][view] = one[style][view]; continue
+            h = _head_from(view, *_on_face2(view, path), style)
+            out[style][view] = _no_hair_in_the_air(h, view) if view == 'front' else h
+    return out
 
 
 def _overlay(what, view, with_path, without_path):
@@ -727,12 +784,12 @@ def _advance():
     return round(float(xs[xs > cut].mean() - xs[xs <= cut].mean()) / 4, 1)
 
 
-def _eyes():
+def _eyes(H=None):
     """Where the pupils are, from the anchor, facing us and in profile: the outline pixels in the clean face with
-    skin on all four sides. Every hair style has the same face, so they hold for every head."""
+    skin on all four sides. Every hair style has the same face, so they hold for every head of that build."""
     out = {}
     for view in ('front', 'side'):
-        h = heads()['standard'][view]; p = h['parts']
+        h = (H or heads())['standard'][view]; p = h['parts']
         skin = np.pad(p == _SKIN, 1)
         inside = (p == _OUTLINE) & skin[:-2, 1:-1] & skin[2:, 1:-1] & skin[1:-1, :-2] & skin[1:-1, 2:]
         inside[h['ay'] - 8:] = False                                      # the mouth and the chin are lower down
@@ -757,8 +814,10 @@ def build_set(out=None):
     and hero.json (where each piece is, its anchor, the walks, the mark's place, the ramps). Returns the manifest."""
     out = out or os.path.join(ROOT, OUT); os.makedirs(out, exist_ok=True)
     B, H, O, Pr = bodies(), heads(), overlays(), props()
+    B2, H2 = bodies2(), heads2()
     items = [(('bodies', n), B[n]) for n in B] + [(('heads', s, v), H[s][v]) for s in H for v in H[s]] \
-        + [((what, v), O[what][v]) for what in O for v in O[what]] + [(('props', n), Pr[n]) for n in Pr]
+        + [((what, v), O[what][v]) for what in O for v in O[what]] + [(('props', n), Pr[n]) for n in Pr] \
+        + [(('b2', 'bodies', n), B2[n]) for n in B2] + [(('b2', 'heads', s, v), H2[s][v]) for s in H2 for v in H2[s] if v != 'back']
     sheet, at = _pack([(k, coded(p)) for k, p in items])
     def entry(key, piece, anchor=True, **more):
         e = dict(x=at[key][0], y=at[key][1], w=piece['parts'].shape[1], h=piece['parts'].shape[0])
@@ -776,6 +835,13 @@ def build_set(out=None):
         'mark': {'dx': MARK[0], 'dy': MARK[1], 'bodies': list(MARKED)},
         'eyes': _eyes(),
         'ramps': ramps(),
+        # the second build: its own bodies and faces; the same names, views, walks and mark; no beard
+        'builds': {'2': {
+            'bodies': {n: entry(('b2', 'bodies', n), B2[n], view=B2[n]['view']) for n in B2},
+            'heads': {s: {v: entry(('heads', s, v), H[s][v]) if v == 'back' else entry(('b2', 'heads', s, v), H2[s][v]) for v in H2[s]} for s in H2},
+            'beard': False,
+            'eyes': _eyes(H2),
+        }},
     }
     m['walk']['side']['advance'] = ADVANCE
     im = Image.fromarray(sheet, 'P'); im.putpalette([v for i in range(256) for v in (i, i, i)])
@@ -784,15 +850,16 @@ def build_set(out=None):
     return m
 
 
-def compose(m, codes, body, style, beard=False, glasses=False, look=None, outfit='hoodie', shades=False):
+def compose(m, codes, body, style, beard=False, glasses=False, look=None, outfit='hoodie', shades=False, build=1):
     """A finished figure from the built files, exactly as the game makes one: the body, the head of that style for
     the body's view, then the beard and the glasses if asked for and the view shows them, anchor on anchor; then
     each code looked up in the look's colours. With `shades` the sunglasses go where the glasses would, in place
-    of them. -> (RGBA picture, ax, ay)."""
+    of them. `build` 2 takes the second build's body and head, and never a beard. -> (RGBA picture, ax, ay)."""
     cut = lambda e: (codes[e['y']:e['y'] + e['h'], e['x']:e['x'] + e['w']], e['ax'], e['ay'])
-    b = m['bodies'][body]; view = b['view']
-    layers = [cut(b), cut(m['heads'][style][view])]
-    if beard and view in m['beard']: layers.append(cut(m['beard'][view]))
+    src = m['builds'][str(build)] if build != 1 else m
+    b = src['bodies'][body]; view = b['view']
+    layers = [cut(b), cut(src['heads'][style][view])]
+    if beard and src.get('beard', True) is not False and view in m['beard']: layers.append(cut(m['beard'][view]))
     if shades and view in m['shades']: layers.append(cut(m['shades'][view]))
     elif glasses and view in m['glasses']: layers.append(cut(m['glasses'][view]))
     out, ax, ay = _stack(layers)
@@ -814,6 +881,35 @@ CASES = [   # finished figures for the game's tests: name, body, style, beard, g
     ('side-standard-beard-shades', 'side', 'standard', True, False, {'hoodie': 'teal', 'jeans': 'light', 'skin': 0, 'hair': 'blonde'}, True),
     ('back-long-asked-for-shades', 'back', 'long', False, False, {'hoodie': 'ink', 'jeans': 'grey', 'skin': 1, 'hair': 'ginger'}, True),
 ]
+
+
+CASES2 = [   # the second build's: name, body, style, glasses, look, shades
+    ('front-standard', 'front', 'standard', False, {'hoodie': 'ink', 'jeans': 'indigo', 'skin': 0, 'hair': 'brown'}, False),
+    ('front-long-glasses', 'front', 'long', True, {'hoodie': 'honey', 'jeans': 'black', 'skin': 2, 'hair': 'black'}, False),
+    ('side-fro', 'side', 'fro', False, {'hoodie': 'teal', 'jeans': 'grey', 'skin': 3, 'hair': 'violet'}, False),
+    ('back-mohawk', 'back', 'mohawk', False, {'hoodie': 'lime', 'jeans': 'light', 'skin': 1, 'hair': 'ginger'}, False),
+    ('walk-contact-long', 'walk_contact', 'long', False, {'hoodie': 'indigo', 'jeans': 'khaki', 'skin': 1, 'hair': 'blonde'}, False),
+    ('toward-l-mohawk-glasses', 'toward_l', 'mohawk', True, {'hoodie': 'teal', 'jeans': 'indigo', 'skin': 0, 'hair': 'black'}, False),
+    ('pj-sit-standard', 'pj_sit', 'standard', False, {'hoodie': 'ink', 'jeans': 'indigo', 'skin': 2, 'hair': 'brown'}, False),
+    ('pj-front-fro', 'pj_front', 'fro', False, {'hoodie': 'teal', 'jeans': 'grey', 'skin': 1, 'hair': 'black'}, False),
+    ('side-standard-shades', 'side', 'standard', False, {'hoodie': 'lime', 'jeans': 'light', 'skin': 0, 'hair': 'blonde'}, True),
+]
+FIXTURES2 = 'tests/fixtures/hero-painted-build2'
+
+
+def write_fixtures2(out=None, built=None):
+    """tests/fixtures/hero-painted-build2/: the second build's finished figures, as write_fixtures writes the
+    first's (the sheet's codes are the first's sheet.codes)."""
+    out = out or os.path.join(ROOT, FIXTURES2); built = built or os.path.join(ROOT, OUT); os.makedirs(out, exist_ok=True)
+    m = json.load(open(os.path.join(built, 'hero.json')))
+    codes = np.asarray(Image.open(os.path.join(built, m['image'])))
+    for name, body, style, glasses, look, shades in CASES2:
+        outfit = 'pj' if body.startswith('pj_') else 'hoodie'
+        img, ax, ay = compose(m, codes, body, style, False, glasses, look, outfit, shades, build=2)
+        with open(os.path.join(out, name + '.json'), 'w') as f:
+            json.dump(dict(build=2, body=body, style=style, beard=False, glasses=glasses, shades=shades, look=look, outfit=outfit, w=img.width, h=img.height, ax=ax, ay=ay), f); f.write('\n')
+        with open(os.path.join(out, name + '.rgba'), 'wb') as f: f.write(np.asarray(img).tobytes())
+    return [c[0] for c in CASES2]
 
 
 def write_fixtures(out=None, built=None):
@@ -866,3 +962,4 @@ if __name__ == '__main__':
         m = build_set()
         print(len(m['bodies']), 'bodies,', sum(len(v) for v in m['heads'].values()), 'heads ->', os.path.join(OUT, m['image']))
         print('fixtures:', ', '.join(write_fixtures()))
+        print('second build:', ', '.join(write_fixtures2()))

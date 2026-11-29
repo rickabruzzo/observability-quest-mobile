@@ -87,3 +87,10 @@ that puts **Build** back on the character sheet.
 
 The heads, the beard, the glasses and the sunglasses (all reused), the intro's close-up paintings, and the
 character sheet's layout.
+
+## Review (Cloud Claude, 2026-11-29)
+
+Delivered in `art-drops/2026-11-29-second-build/` and built in (`handbacks/2026-11-29-cloud-second-build.md`).
+Rick redirected the brief while it was painted: the second build is the female form, with her own face
+(`HD_face2_front`, `HD_face2_side`) under every hair style and no beard. It is still called Build.
+
