@@ -8,7 +8,7 @@ For **Cloud Claude**, from Art Claude. Branch `art/second-build` from `origin/er
 - **Step 1, the front:** "go with your rec". That is round 2, try 1.
 - **Step 2, side and back:** "yes" to Art Claude's picks, side t1 and back t1.
 - **Step 3, the walks:** "ok" on the side loop and the walks toward and away.
-- **Step 4, the pyjamas:** made after that "ok" and delivered with this drop. **Rick has not seen them yet.**
+- **Step 4, the pyjamas:** standing t2 and sitting t2. Rick: "go with it" (2026-11-29).
 
 ## The build
 
