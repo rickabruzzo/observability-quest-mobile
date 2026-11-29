@@ -7,6 +7,7 @@ import { HC_MARK, HC_MARK_PIXELS } from './hc-mark.js';
 export { HC_MARK, HC_MARK_PIXELS };          // the official logomark reduced by tools/hc_mark.py; never drawn here
 
 export const OPTIONS = {
+  build: [1, 2],                                                  // which body and face (brief 19): 1 the first build, 2 the female form; called Build wherever a player reads it
   skin: [0, 1, 2, 3],
   hair: ['black', 'brown', 'blonde', 'ginger', 'violet'],          // colour; the beard takes it too
   style: ['standard', 'long', 'fro', 'mohawk'],                    // the painted heads
@@ -17,9 +18,9 @@ export const OPTIONS = {
 };
 export const CONFIG_KEYS = Object.keys(OPTIONS);
 export const OUTFITS = ['hoodie', 'pj'];
-/** The figure Rick approved: today's default, without a body. */
-export const DEFAULT_HERO = { skin: 0, hair: 'black', style: 'standard', beard: 'short', hoodie: 'ink', jeans: 'indigo', glasses: 'none' };
-/** What a hero saved before the painted hero becomes. */
+/** The figure Rick approved: today's default, build 1, without a body. A saved hero without a build is build 1 (brief 19 B). */
+export const DEFAULT_HERO = { build: 1, skin: 0, hair: 'black', style: 'standard', beard: 'short', hoodie: 'ink', jeans: 'indigo', glasses: 'none' };
+/** What a hero saved before the painted hero becomes. Its `body` (one of three drawn builds) stays ignored: those values meant something else. */
 export const MIGRATE = { style: { shoulder: 'long' }, beard: { long: 'short' } };
 
 export const OUTLINE = '#1a1424';

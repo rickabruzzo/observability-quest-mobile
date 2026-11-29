@@ -121,13 +121,13 @@ export function createChapterScreen(game) {
     }
     if (marker) drawIcon(g, marker.icon, marker.x, marker.y);
   }
-  /** The box of what is actually drawn for feet at (x, y) (brief 15 D): its scale, left edge, top, size and anchor; without
-   * the sheet, the nominal box the rooms scale by. */
+  /** The box of what is actually drawn for feet at (x, y) (brief 15 D): its scale, left edge, top, size and anchor, and the
+   * build drawn (brief 19); without the sheet, the nominal box the rooms scale by. */
   function heroBox() {
     const scale = heroScaleAt(room, y), p = placeHero(hero, pose, x, y, scale, { flip, dy: bob });
-    if (p) return { x: p.x, y: p.y, w: p.w, h: p.h, ax: p.ax, ay: p.ay, scale: p.scale, body: p.fig.body };
+    if (p) return { x: p.x, y: p.y, w: p.w, h: p.h, ax: p.ax, ay: p.ay, scale: p.scale, body: p.fig.body, build: p.fig.build };
     const w = Math.round(HERO_W * scale), h = Math.round(HERO_H * scale);
-    return { x: Math.round(x - w / 2), y: y - h, w, h, ax: Math.round(w / 2), ay: 0, scale, body: null };
+    return { x: Math.round(x - w / 2), y: y - h, w, h, ax: Math.round(w / 2), ay: 0, scale, body: null, build: null };
   }
   function paintWall(ctx) {
     const g = ctx.ctx2d, s = wall(ctx);

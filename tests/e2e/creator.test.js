@@ -22,13 +22,13 @@ async function openCreator(opts = {}, init = null) {
 }
 const hero = (page) => page.evaluate(() => window.__oq.creator.hero);
 
-test('sheet: 4 FACE rows (no Body row), 4 KIT rows, every option 44px+, the painted hero drawn', async () => {
+test('sheet: 5 FACE rows (Build, no Body row), 4 KIT rows, every option 44px+, the painted hero drawn', async () => {
   const { ctx, page } = await openCreator();
-  assert.equal(await page.locator('.sheet-row').count(), 4);
+  assert.equal(await page.locator('.sheet-row').count(), 5);
   assert.equal(await page.locator('.opt[data-key="body"]').count(), 0, 'no Body row (brief 15 E)');
   const boxes = await page.locator('.opt').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
   assert.ok(boxes.every(([w, h]) => w >= 44 && h >= 44), JSON.stringify(boxes.filter(([w, h]) => w < 44 || h < 44)));
-  assert.equal(boxes.length, 4 + 5 + 4 + 2); // skin, hair colour, hair (four painted heads), beard (none, short)
+  assert.equal(boxes.length, 2 + 4 + 5 + 4 + 2); // build (two figures, brief 19), skin, hair colour, hair (four painted heads), beard (none, short)
   await page.click('.tab[data-page="kit"]');
   assert.equal(await page.locator('.sheet-row').count(), 4); // name row + hoodie, jeans, glasses (nothing is carried)
   assert.equal(await page.locator('.opt[data-key="hold"]').count(), 0);
@@ -112,7 +112,7 @@ test('corrupt stored hero is sanitised; a hero saved before the painted hero loa
   await ctx.close();
   const old = await openCreator({}, () => { sessionStorage.setItem('oq.hero', JSON.stringify({ body: 'fem', skin: 1, hair: 'brown', style: 'shoulder', beard: 'long', hoodie: 'honey', jeans: 'black', glasses: 'glasses', name: 'Ada' })); });
   const o = await hero(old.page);
-  assert.deepEqual(o, { skin: 1, hair: 'brown', style: 'long', beard: 'short', hoodie: 'honey', jeans: 'black', glasses: 'glasses', name: 'Ada' });
+  assert.deepEqual(o, { build: 1, skin: 1, hair: 'brown', style: 'long', beard: 'short', hoodie: 'honey', jeans: 'black', glasses: 'glasses', name: 'Ada' });
   await old.ctx.close();
 });
 
