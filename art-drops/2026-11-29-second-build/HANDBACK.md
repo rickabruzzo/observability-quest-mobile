@@ -12,6 +12,7 @@ replaces the first version of this drop** (an earlier commit on the same branch)
   The female form also needs **its own face**, with "the same hair options as male sans facial hair obviously."
 - **Art Claude showed `preview_female_lineup.png`:** the new female body and the new female face, with short,
   long, afro, mohawk and glasses, in three colourings. **Rick: "ok that works."**
+- **`preview_female_set.png`** shows all 13 female paintings as delivered, with her face in place.
 
 So **Build** on the sheet is now male or female, and the female form is two pieces:
 1. **The female body:** the 13 `B2_*` paintings below.
@@ -34,7 +35,7 @@ that original, at its exact frame (brief 06's diff-mask method).
 shoulders, slim arms, a small bust as a soft curve under the hoodie or pyjama top, a narrow waist and wider hips.
 The clothes are the same, fitted to her. Modest and non-sexual.
 
-| File | Size | From | Neck (x, y) | Rows above the neck identical | Pick |
+| File | Size | From | Neck (x, y) | Head (before the female face went in) identical | Pick |
 |---|---|---|---|---|---|
 | `B2_front.png` | 112×288 | `H_front` | (56, 70) | yes | t2 of 3 |
 | `B2_side.png` | 112×288 | `H_side` | (56, 72) | yes | t2 of 2 (t1 drew a stride) |
@@ -50,8 +51,19 @@ The clothes are the same, fitted to her. Modest and non-sexual.
 | `B2_pj_front.png` | 112×288 | `B_pj_front` | (56, 76) | yes | t2 of 2 |
 | `B2_pj_sit.png` | 112×288 | `B_pj_sit` | (55, 76) | yes | t2 of 2 |
 
-- **Neck points:** each is its first-build painting's, unchanged. Every row above the neck row is identical,
-  pixel for pixel, in all 13.
+- **Each painting carries the female face, with no beard.** Rick: "I don't understand a male coded face with
+  facial hair attached to a female coded body. These don't need to be mixed." So no female body file shows the
+  male head:
+  - **Front-facing paintings** (`B2_front`, `B2_walkF_L/R`) have `HD_face2_front` laid on at their own neck point.
+  - **Profile paintings** (`B2_side` and the four walk frames) have `HD_face2_side`.
+  - **The two pyjama paintings** had their face painted female by a Gemini edit, with only the head rows pasted
+    back, because their heads are at a different scale (open item 2).
+  - **The back views** show no face, and are unchanged.
+  - **Clean-up:** 7 stray pixels from moving the face onto the walk frames were removed.
+- **Neck points:** each is its first-build painting's, unchanged. Before the face went in, every row above the
+  neck was identical to the first build. The body, the neck point and the feet are what line up. **The game
+  still draws the chosen head layer on top** (the female face plus the chosen hair), so the face in these files
+  is what shows under it and in any preview.
 - **Feet:** the lowest row is 287 (the sitting figure's 177) and the feet span the same columns as the first
   build. There is one exception: in `B2_side` the back heel ends 4 px shorter (x 40 against 36), a narrower shoe.
 - **The walk frames:** they keep each first-build pose: the same stride, the same planted foot, the same arm swing.
@@ -95,7 +107,7 @@ The clothes are the same, fitted to her. Modest and non-sexual.
 | side, back, the four walks, toward, away, pyjamas standing and sitting | 2 each. Passing took 2 + 3. |
 | female face, side | 2 |
 
-Brief 10 used 61 images in all. Model `gemini-3.1-flash-image`, 9:16.
+There were 4 more images for the pyjama faces. Brief 10 used 65 images in all. Model `gemini-3.1-flash-image`, 9:16.
 
 ## Prompts, exactly
 
@@ -133,3 +145,9 @@ Edit the first picture. It is a pixel-art game character, walking to the right, 
 ```
 Attached: `hero05/tries/walk_pass2_t1.png`, `build10/tries/fbody_t2.png`
 
+### Pyjama faces (edits of the female pyjama bodies)
+```
+Edit the first picture. Change only the face: make it the same woman's face as in the second picture, clearly female: a softer, narrower jaw and chin, finer eyebrows, larger eyes with a hint of lashes, fuller lips in a darker tone of the same orange-tan skin, and no beard, no moustache, no stubble. Keep the same head size, the same short magenta hair exactly as it is, the same ears, the same neck, and everything below the neck pixel for pixel, and the flat yellow background. The skin stays in its one orange-tan colour family. No text, no letters, no numbers, no logos.
+```
+Attached: the female pyjama body at generation resolution (`build10/tries/fpjF_t2.png` or `fpjS_t2.png`), then
+`build10/tries/fface_t3.png`. Picks: t2 for both.
