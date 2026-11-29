@@ -4,10 +4,10 @@ import { OPTIONS, DEFAULT_HERO, MIGRATE } from './engine/hero-parts.js';
 
 export const NAME_MAX = 16;
 export const DEFAULT_NAME = 'the Engineer';
-export const FACE_ROWS = ['skin', 'hair', 'style', 'beard'];
+export const FACE_ROWS = ['build', 'skin', 'hair', 'style', 'beard'];     // the Beard row is not shown on a build without a beard (brief 19 D)
 export const KIT_ROWS = ['hoodie', 'jeans', 'glasses'];
 export const LABELS = {
-  skin: 'Skin', hair: 'Hair col.', style: 'Hair', beard: 'Beard',
+  build: 'Build', skin: 'Skin', hair: 'Hair col.', style: 'Hair', beard: 'Beard',
   hoodie: 'Hoodie', jeans: 'Jeans', glasses: 'Glasses',
 };
 
