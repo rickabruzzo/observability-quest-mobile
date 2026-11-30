@@ -164,3 +164,36 @@ test('in room 1 the hero drawn is the build chosen: window.__oq.chapter.heroBox.
   assert.deepEqual(page.errors, []);
   await ctx.close();
 });
+
+// Review (Cloud Claude, 2026-11-29): on a clean-shaven hero the face alone barely tells the builds apart, so the Build
+// thumbnail is the figure from the top of the hair to the waist, scaled to fit: the shoulders, the waist and the hips read.
+for (const size of SIZES) {
+  test(`${size.join('x')}: on a clean-shaven hero the two Build pictures read apart, and each shows the figure to the waist with the hair whole`, async () => {
+    const { ctx, page } = await openCreator(size);
+    for (const style of ['standard', 'mohawk']) {
+      await page.click('.opt[data-key="beard"][data-value="none"]').catch(() => {});
+      await page.click(`.opt[data-key="style"][data-value="${style}"]`);
+      const pics = await page.locator('.opt[data-key="build"] canvas').evaluateAll((cs) => cs.map((c) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height;
+        const on = (x, y) => d[(y * W + x) * 4 + 3] > 0;
+        let top = H; for (let y = 0; y < H && top === H; y++) for (let x = 0; x < W; x++) if (on(x, y)) { top = y; break; }
+        let bottom = -1; for (let y = H - 1; y >= 0 && bottom < 0; y--) for (let x = 0; x < W; x++) if (on(x, y)) { bottom = y; break; }
+        return { W, H, top, bottom, px: [...d] };
+      }));
+      // what reads at a glance is the shape: the two outlines differ (her face shades differently, which does not read)
+      let differ = 0, shown = 0;
+      for (let i = 0; i < pics[0].px.length; i += 4) {
+        const a = pics[0].px[i + 3] > 0, b = pics[1].px[i + 3] > 0;
+        if (a || b) shown++;
+        if (a !== b) differ++;
+      }
+      assert.ok(differ >= shown * 0.06, `${style}: the outlines differ in ${differ} of ${shown} pixels`);   // 7% to the waist; the face alone was 1%
+      for (const p of pics) {
+        assert.ok(p.top >= 1, `${style}: the hair is whole, not cut at the top (${p.top})`);
+        assert.equal(p.bottom, p.H - 1, `${style}: the figure runs to the bottom edge`);
+      }
+    }
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
+  });
+}

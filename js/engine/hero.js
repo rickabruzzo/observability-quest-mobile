@@ -300,6 +300,25 @@ export function drawPreview(ctx, cfg) {
   blit(ctx, fig, x, y, 1, false);
   return { x, y, w: fig.w, h: fig.h };
 }
+/** How far below the neck the Build thumbnail shows the figure: to the waist, so the shoulders, the waist and the hips read
+ * (brief 19 review: on a clean-shaven hero the face alone barely tells the builds apart). */
+export const BUILD_THUMB_ROWS = 46;
+/** A Build thumbnail: the front figure from the top of its hair to BUILD_THUMB_ROWS below the neck, scaled down to THUMB's
+ * height less 2 px of air above the hair (whole rows and columns kept, the eyes among them), standing on the bottom edge, centred. */
+export function drawBuildThumb(ctx, cfg) {
+  const fig = composeFigure(cfg, 'front');
+  if (!fig) return false;
+  const h = Math.min(fig.h, fig.ay + BUILD_THUMB_ROWS);
+  const top = { w: fig.w, h, ax: fig.ax, ay: fig.ay, eyes: fig.eyes.filter(([, y]) => y < h), data: fig.data.subarray(0, fig.w * h * 4) };
+  const s = scaleFigure(top, (THUMB.h - 2) / h), x0 = Math.floor(THUMB.w / 2) - s.ax, y0 = THUMB.h - s.h;
+  for (let r = 0; r < s.h; r++) for (let c = 0; c < s.w; c++) {
+    const i = (r * s.w + c) * 4;
+    if (!s.data[i + 3]) continue;
+    ctx.fillStyle = `rgb(${s.data[i]},${s.data[i + 1]},${s.data[i + 2]})`;
+    ctx.fillRect(x0 + c, y0 + r, 1, 1);
+  }
+  return true;
+}
 /** A thumbnail for hair, beard or glasses: the front figure cropped to THUMB from (ax + dx, ay + dy), at (0, 0). */
 export function drawHeadThumb(ctx, cfg) {
   const fig = composeFigure(cfg, 'front');

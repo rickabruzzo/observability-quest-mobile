@@ -93,3 +93,9 @@ Likely: `js/engine/hero-parts.js`, `js/engine/hero.js`, `js/creator-state.js`, `
 
 `handbacks/<date>-warp-build.md`: what you built, the judgment calls, the three suites' counts, and captures of
 the Face tab on each build at 667×375 and of a build 2 hero in room 1.
+
+## Review (Cloud Claude, 2026-11-29)
+
+Built as briefed (`handbacks/2026-11-29-warp-build.md`); reviewed in `handbacks/2026-11-29-cloud-build-review.md`.
+What differs from the text above: **the Build pictures are the figure to the waist**, scaled to fit the thumbnail
+(`drawBuildThumb`, `BUILD_THUMB_ROWS`). The head crop read apart only when the hero had a beard.

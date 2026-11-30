@@ -1,6 +1,6 @@
 // Character creation — a Quest-for-Glory-style sheet (spec: Character creation › Sheet language).
 
-import { drawPreview, drawHeadThumb, buildHasBeard, PREVIEW, THUMB } from '../engine/hero.js';
+import { drawPreview, drawHeadThumb, drawBuildThumb, buildHasBeard, PREVIEW, THUMB } from '../engine/hero.js';
 import { OPTIONS, SKIN, HAIR, HOODIE, JEANS } from '../engine/hero-parts.js';
 import { FACE_ROWS, KIT_ROWS, LABELS, pick, randomHero, cleanName, displayName, sanitizeHero } from '../creator-state.js';
 import { colButton } from '../engine/ui.js';
@@ -16,7 +16,7 @@ export function createCreatorScreen(game) {
     const c = document.createElement('canvas');
     c.width = THUMB.w; c.height = THUMB.h;                        // the painted head is already thumbnail size: 1 figure px per canvas px
     c.setAttribute('aria-hidden', 'true');
-    drawHeadThumb(c.getContext('2d'), pick(hero, key, value));   // nothing drawn until the sheet is in: update() redraws them then
+    (key === 'build' ? drawBuildThumb : drawHeadThumb)(c.getContext('2d'), pick(hero, key, value));   // nothing drawn until the sheet is in: update() redraws them then
     return c;
   }
 
