@@ -1,13 +1,13 @@
 // Character creation — a Quest-for-Glory-style sheet (spec: Character creation › Sheet language).
 
-import { drawPreview, drawHeadThumb, PREVIEW, THUMB } from '../engine/hero.js';
+import { drawPreview, drawHeadThumb, drawBuildThumb, buildHasBeard, PREVIEW, THUMB } from '../engine/hero.js';
 import { OPTIONS, SKIN, HAIR, HOODIE, JEANS } from '../engine/hero-parts.js';
 import { FACE_ROWS, KIT_ROWS, LABELS, pick, randomHero, cleanName, displayName, sanitizeHero } from '../creator-state.js';
 import { colButton } from '../engine/ui.js';
 import { preloadIntro } from './intro.js';
 
 const SWATCH = { skin: (v) => SKIN[v], hair: (v) => HAIR[v], hoodie: (v) => HOODIE[v], jeans: (v) => JEANS[v] };
-const THUMBED = new Set(['style', 'beard', 'glasses']);         // a thumbnail previews the choice on the current hero
+const THUMBED = new Set(['build', 'style', 'beard', 'glasses']);         // a thumbnail previews the choice on the current hero (the build: head and shoulders of each, brief 19 D)
 
 export function createCreatorScreen(game) {
   let hero, page = 'face', els = {}, heroCtx = null, nameSheet = null;
@@ -16,7 +16,7 @@ export function createCreatorScreen(game) {
     const c = document.createElement('canvas');
     c.width = THUMB.w; c.height = THUMB.h;                        // the painted head is already thumbnail size: 1 figure px per canvas px
     c.setAttribute('aria-hidden', 'true');
-    drawHeadThumb(c.getContext('2d'), pick(hero, key, value));   // nothing drawn until the sheet is in: update() redraws them then
+    (key === 'build' ? drawBuildThumb : drawHeadThumb)(c.getContext('2d'), pick(hero, key, value));   // nothing drawn until the sheet is in: update() redraws them then
     return c;
   }
 
@@ -30,6 +30,10 @@ export function createCreatorScreen(game) {
     return b;
   }
 
+  /** The rows of the page for this hero: on a build with no beard the Beard row is not shown (brief 19 D); the setting is kept. */
+  const visibleRows = () => (page === 'face' ? FACE_ROWS : KIT_ROWS).filter((key) => key !== 'beard' || buildHasBeard(hero));
+  const shownRows = () => [...els.rows.querySelectorAll('.sheet-row[data-key]')].map((r) => r.dataset.key);
+
   function renderRows() {
     els.rows.innerHTML = '';
     if (page === 'kit') {
@@ -40,8 +44,8 @@ export function createCreatorScreen(game) {
       row.append(label, btn); els.rows.appendChild(row);
       els.nameBtn = btn; renderName();
     }
-    for (const key of page === 'face' ? FACE_ROWS : KIT_ROWS) {
-      const row = document.createElement('div'); row.className = 'sheet-row';
+    for (const key of visibleRows()) {
+      const row = document.createElement('div'); row.className = 'sheet-row'; row.dataset.key = key;
       const label = document.createElement('span'); label.className = 'sheet-label'; label.textContent = LABELS[key];
       row.appendChild(label);
       for (const v of OPTIONS[key]) row.appendChild(optionButton(key, v));
@@ -68,7 +72,8 @@ export function createCreatorScreen(game) {
 
   function update(next, { rerender = false } = {}) {
     hero = next;
-    if (rerender) renderRows();
+    // the rows themselves change when the build does (Beard comes and goes), or when the sheet arrives and says so
+    if (rerender || shownRows().join() !== visibleRows().join()) renderRows();
     else {
       // thumbnails depend on the hero, so redraw them; pressed state follows the config
       for (const b of els.rows.querySelectorAll('.opt')) {

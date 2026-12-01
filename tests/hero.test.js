@@ -162,3 +162,82 @@ test('shades: the manifest\'s sunglasses go where the glasses would be, instead 
   assert.deepEqual(composeFigure(bare, 'side', 'hoodie', { shades: true }).data, composeFigure(bare, 'side').data, 'no entry for the side view: nothing added');
   installSheet();
 });
+
+// ---- the second build (Warp brief 19) ----
+const DIR2 = 'tests/fixtures/hero-painted-build2/';
+const names2 = readdirSync(DIR2).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+test('build 2 fixtures exist and each names build 2', () => {
+  assert.ok(names2.length >= 9, `${names2.length}`);
+  for (const n of names2) assert.equal(JSON.parse(readFileSync(DIR2 + n + '.json', 'utf8')).build, 2);
+});
+for (const n of names2) {
+  test(`build 2: reproduces ${n} byte for byte, with its w, h, ax, ay`, () => {
+    const f = JSON.parse(readFileSync(DIR2 + n + '.json', 'utf8')), want = readFileSync(DIR2 + n + '.rgba');
+    const fig = composeFigure({ ...cfgOf(f), build: f.build }, f.body, f.outfit, { mark: false, shades: !!f.shades });
+    assert.deepEqual([fig.w, fig.h, fig.ax, fig.ay], [f.w, f.h, f.ax, f.ay]);
+    const got = Buffer.from(fig.data.buffer);
+    assert.equal(got.length, want.length);
+    const firstDiff = got.findIndex((b, i) => b !== want[i]);
+    assert.equal(firstDiff, -1, `first differing byte ${firstDiff} → pixel ${Math.floor(firstDiff / 4) % f.w},${Math.floor(firstDiff / 4 / f.w)}`);
+    assert.equal(fig.view, MANIFEST.builds['2'].bodies[f.body].view); assert.equal(fig.build, 2);
+  });
+}
+test('build 2 is another figure: a build 2 hero differs from the build 1 hero in every view, and the first build is unchanged by the build being 1 or absent', () => {
+  for (const body of Object.keys(MANIFEST.bodies)) {
+    const outfit = body.startsWith('pj') ? 'pj' : 'hoodie';
+    const one = composeFigure({ ...DEFAULT_HERO, build: 1 }, body, outfit), two = composeFigure({ ...DEFAULT_HERO, build: 2 }, body, outfit);
+    assert.notDeepEqual(two.data, one.data, body);
+    assert.equal(one.build, 1); assert.equal(two.build, 2);
+    const { build, ...none } = DEFAULT_HERO;
+    assert.deepEqual(composeFigure(none, body, outfit).data, one.data, `${body}: no build is build 1`);
+  }
+});
+test('no beard on build 2, whatever the hero\'s beard is: the same figure with a short beard and with none; build 1 keeps his', () => {
+  for (const body of ['front', 'side', 'toward_l', 'pj_sit']) {
+    const outfit = body.startsWith('pj') ? 'pj' : 'hoodie';
+    assert.deepEqual(composeFigure({ ...DEFAULT_HERO, build: 2, beard: 'short' }, body, outfit).data, composeFigure({ ...DEFAULT_HERO, build: 2, beard: 'none' }, body, outfit).data, body);
+  }
+  assert.notDeepEqual(composeFigure({ ...DEFAULT_HERO, build: 1, beard: 'short' }, 'front').data, composeFigure({ ...DEFAULT_HERO, build: 1, beard: 'none' }, 'front').data);
+});
+test('build 2 wears the glasses and the sunglasses, and the mark, as build 1 does', () => {
+  const bare = { ...DEFAULT_HERO, build: 2, beard: 'none', glasses: 'none' }, specs = { ...bare, glasses: 'glasses' };
+  assert.notDeepEqual(composeFigure(specs, 'front').data, composeFigure(bare, 'front').data, 'glasses');
+  assert.notDeepEqual(composeFigure(bare, 'front', 'hoodie', { shades: true }).data, composeFigure(bare, 'front').data, 'shades');
+  assert.notDeepEqual(composeFigure(bare, 'front').data, composeFigure(bare, 'front', 'hoodie', { mark: false }).data, 'the mark');
+});
+test('build 2\'s eyes come from her entry: in the figure\'s pixels, offset from the anchor as the manifest says', () => {
+  const fig = composeFigure({ ...DEFAULT_HERO, build: 2 }, 'front'), side = composeFigure({ ...DEFAULT_HERO, build: 2 }, 'side');
+  assert.deepEqual(fig.eyes, MANIFEST.builds['2'].eyes.front.map(([dx, dy]) => [fig.ax + dx, fig.ay + dy]));
+  assert.deepEqual(side.eyes, MANIFEST.builds['2'].eyes.side.map(([dx, dy]) => [side.ax + dx, side.ay + dy]));
+  assert.deepEqual(composeFigure({ ...DEFAULT_HERO, build: 1 }, 'front').eyes, MANIFEST.eyes.front.map(([dx, dy]) => [fig.ax + dx, fig.ay + dy]));
+});
+test('a manifest without builds, or without the build asked for: the first build, and nothing fails', () => {
+  const one = composeFigure({ ...DEFAULT_HERO, build: 1 }, 'front');
+  const { builds, ...none } = MANIFEST;
+  setHeroSheet(none, CODES, SHEET.w, SHEET.h);
+  const fig = composeFigure({ ...DEFAULT_HERO, build: 2 }, 'front');
+  assert.deepEqual(fig.data, one.data); assert.equal(fig.build, 1);
+  setHeroSheet({ ...none, builds: {} }, CODES, SHEET.w, SHEET.h);
+  assert.deepEqual(composeFigure({ ...DEFAULT_HERO, build: 2 }, 'front').data, one.data);
+  installSheet();
+  assert.deepEqual(composeFigure({ ...DEFAULT_HERO, build: 3 }, 'front').data, one.data, 'a build the manifest does not have');
+  assert.deepEqual(composeFigure({ ...DEFAULT_HERO, build: 'fem' }, 'front').data, one.data);
+  assert.ok(placeHero({ ...DEFAULT_HERO, build: 2 }, 'idle', 100, 180, 1));
+});
+test('the cache never hands a build 1 figure to a build 2 hero, or the other way, whatever order they are asked in', () => {
+  installSheet();                                   // a fresh cache
+  const a = composeFigure({ ...DEFAULT_HERO, build: 1, beard: 'none' }, 'front'), b = composeFigure({ ...DEFAULT_HERO, build: 2, beard: 'none' }, 'front');
+  assert.notDeepEqual(b.data, a.data);
+  assert.equal(composeFigure({ ...DEFAULT_HERO, build: 2, beard: 'none' }, 'front'), b, 'the same object again');
+  assert.equal(composeFigure({ ...DEFAULT_HERO, build: 1, beard: 'none' }, 'front'), a);
+  installSheet();
+  const b2 = composeFigure({ ...DEFAULT_HERO, build: 2, beard: 'none' }, 'front');
+  assert.deepEqual(b2.data, b.data); assert.notDeepEqual(composeFigure({ ...DEFAULT_HERO, build: 1, beard: 'none' }, 'front').data, b2.data);
+  // the preview and the thumbnail draw her too
+  const pc = [], pg = { fillStyle: '', fillRect(...a) { pc.push([...a, this.fillStyle]); } }, oc = [], og = { fillStyle: '', fillRect(...a) { oc.push([...a, this.fillStyle]); } };
+  drawPreview(pg, { ...DEFAULT_HERO, build: 2 }); drawPreview(og, { ...DEFAULT_HERO, build: 1 });
+  assert.notDeepEqual(pc, oc);
+  const tc = [], tg = { fillStyle: '', fillRect(...a) { tc.push([...a, this.fillStyle]); } }, uc = [], ug = { fillStyle: '', fillRect(...a) { uc.push([...a, this.fillStyle]); } };
+  drawHeadThumb(tg, { ...DEFAULT_HERO, build: 2 }); drawHeadThumb(ug, { ...DEFAULT_HERO, build: 1 });
+  assert.notDeepEqual(tc, uc);
+});

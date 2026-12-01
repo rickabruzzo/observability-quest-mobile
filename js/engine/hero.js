@@ -4,6 +4,8 @@
 // (the neck), and holds every colour as ramps of 32 tones. A figure is layers stacked anchor on anchor, then each code
 // looked up in the player's colours; no colour maths, and nothing drawn by code. The one thing added is the Honeycomb
 // mark on his chest, from js/engine/hc-mark.js. Drawn smaller, a figure keeps whole rows and columns of itself.
+// The build (brief 19): `manifest.builds[n]` holds another build's bodies, heads and eyes (and `beard: false` for one with no
+// beard); the glasses, the sunglasses, the mark and the props are shared. A hero whose build has no entry is the first build.
 
 import { HC_MARK, HC_MARK_PIXELS } from './hc-mark.js';
 import { pngCodes } from './png-codes.js';
@@ -110,11 +112,25 @@ function lut(cfg, outfit) {
   ramps.forEach((ramp, i) => { for (let t = 0; t < TONES; t++) { const c = hex6(ramp, t * 6), o = (1 + i * TONES + t) * 4; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255; } });
   return out;
 }
-const key = (cfg, body, outfit, mark, shades) => `${body}|${outfit}|${mark ? 1 : 0}|${shades ? 1 : 0}|${cfg.hoodie}|${cfg.jeans}|${cfg.skin}|${cfg.hair}|${cfg.style}|${cfg.beard}|${cfg.glasses}`;
+const key = (cfg, body, outfit, mark, shades, build) => `${build}|${body}|${outfit}|${mark ? 1 : 0}|${shades ? 1 : 0}|${cfg.hoodie}|${cfg.jeans}|${cfg.skin}|${cfg.hair}|${cfg.style}|${cfg.beard}|${cfg.glasses}`;
+/** The build a hero draws as, and its entry in the manifest: `[n, entry]`. Build 1 is the manifest itself; a build the manifest has no
+ * complete entry for (bodies and heads) is build 1, so a manifest without `builds` draws every hero as the first build. */
+function buildOf(m, cfg) {
+  const n = Number(cfg?.build);
+  if (!(n > 1)) return [1, m];
+  const e = m.builds?.[n];
+  return e && e.bodies && e.heads ? [n, e] : [1, m];
+}
+
+/** Whether a hero's build has beards (brief 19): false when its manifest entry says `beard: false`. Without the sheet, true. */
+export function buildHasBeard(cfg) {
+  return !sheet || buildOf(sheet.m, cfg)[1].beard !== false;
+}
 
 /**
- * A finished figure: { w, h, ax, ay, view, body, data (RGBA), eyes: [[x, y]…] in the figure's own pixels }, or null when the
- * sheet is not loaded or the body is unknown. The body, the head of the hero's style for that view, the beard and the
+ * A finished figure: { w, h, ax, ay, view, body, build, data (RGBA), eyes: [[x, y]…] in the figure's own pixels }, or null when the
+ * sheet is not loaded or the body is unknown. The body, the head of the hero's style for that view and the eyes from the
+ * hero's build (`build` is the one drawn), the beard if he has one and the build has beards, and the
  * glasses if he has them and the view shows them; the colours looked up; the mark on the chest where the manifest says
  * (hoodie only; `mark: false` leaves it off, as the fixtures are). With `shades` (the coda, brief 17) the manifest's
  * `shades[view]` is laid where the glasses would be, instead of them; a manifest without them adds nothing. Kept per
@@ -122,13 +138,13 @@ const key = (cfg, body, outfit, mark, shades) => `${body}|${outfit}|${mark ? 1 :
  */
 export function composeFigure(cfg, body, outfit = 'hoodie', { mark = true, shades = false } = {}) {
   if (!sheet) return null;
-  const m = sheet.m, b = m.bodies[body];
+  const m = sheet.m, [build, src] = buildOf(m, cfg), b = src.bodies[body];
   if (!b) return null;
-  const k = key(cfg, body, outfit, mark, shades), hit = figCache.get(k);
+  const k = key(cfg, body, outfit, mark, shades, build), hit = figCache.get(k);
   if (hit) return hit;
-  const style = m.heads[cfg.style] ? cfg.style : DEFAULT_HERO.style;
-  const layers = [cut(b), cut(m.heads[style][b.view])];
-  if (cfg.beard && cfg.beard !== 'none' && m.beard[b.view]) layers.push(cut(m.beard[b.view]));
+  const style = src.heads[cfg.style] ? cfg.style : DEFAULT_HERO.style;
+  const layers = [cut(b), cut(src.heads[style][b.view])];
+  if (src.beard !== false && cfg.beard && cfg.beard !== 'none' && m.beard[b.view]) layers.push(cut(m.beard[b.view]));
   if (shades && m.shades?.[b.view]) layers.push(cut(m.shades[b.view]));
   else if (cfg.glasses && cfg.glasses !== 'none' && m.glasses[b.view]) layers.push(cut(m.glasses[b.view]));
   const s = stack(layers), L = lut(cfg, outfit), data = new Uint8ClampedArray(s.w * s.h * 4);
@@ -140,7 +156,8 @@ export function composeFigure(cfg, body, outfit = 'hoodie', { mark = true, shade
       const o = (y * s.w + x) * 4, c = HC_RGB[colour]; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
     }
   }
-  const fig = { w: s.w, h: s.h, ax: s.ax, ay: s.ay, view: b.view, body, data, eyes: (m.eyes[b.view] ?? []).map(([dx, dy]) => [s.ax + dx, s.ay + dy]) };
+  const eyes = src.eyes ?? m.eyes;
+  const fig = { w: s.w, h: s.h, ax: s.ax, ay: s.ay, view: b.view, body, build, data, eyes: (eyes[b.view] ?? []).map(([dx, dy]) => [s.ax + dx, s.ay + dy]) };
   figCache.set(k, fig); if (figCache.size > 96) figCache.delete(figCache.keys().next().value);
   return fig;
 }
@@ -282,6 +299,25 @@ export function drawPreview(ctx, cfg) {
   const x = Math.floor(PREVIEW.w / 2) - fig.ax, y = PREVIEW.h - fig.h;
   blit(ctx, fig, x, y, 1, false);
   return { x, y, w: fig.w, h: fig.h };
+}
+/** How far below the neck the Build thumbnail shows the figure: to the waist, so the shoulders, the waist and the hips read
+ * (brief 19 review: on a clean-shaven hero the face alone barely tells the builds apart). */
+export const BUILD_THUMB_ROWS = 46;
+/** A Build thumbnail: the front figure from the top of its hair to BUILD_THUMB_ROWS below the neck, scaled down to THUMB's
+ * height less 2 px of air above the hair (whole rows and columns kept, the eyes among them), standing on the bottom edge, centred. */
+export function drawBuildThumb(ctx, cfg) {
+  const fig = composeFigure(cfg, 'front');
+  if (!fig) return false;
+  const h = Math.min(fig.h, fig.ay + BUILD_THUMB_ROWS);
+  const top = { w: fig.w, h, ax: fig.ax, ay: fig.ay, eyes: fig.eyes.filter(([, y]) => y < h), data: fig.data.subarray(0, fig.w * h * 4) };
+  const s = scaleFigure(top, (THUMB.h - 2) / h), x0 = Math.floor(THUMB.w / 2) - s.ax, y0 = THUMB.h - s.h;
+  for (let r = 0; r < s.h; r++) for (let c = 0; c < s.w; c++) {
+    const i = (r * s.w + c) * 4;
+    if (!s.data[i + 3]) continue;
+    ctx.fillStyle = `rgb(${s.data[i]},${s.data[i + 1]},${s.data[i + 2]})`;
+    ctx.fillRect(x0 + c, y0 + r, 1, 1);
+  }
+  return true;
 }
 /** A thumbnail for hair, beard or glasses: the front figure cropped to THUMB from (ax + dx, ay + dy), at (0, 0). */
 export function drawHeadThumb(ctx, cfg) {
