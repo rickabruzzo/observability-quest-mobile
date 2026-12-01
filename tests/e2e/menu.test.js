@@ -1,4 +1,4 @@
-// The scenario menu: five rows, only the first playable; solved scenarios ticked (no number) and kept across a
+// The scenario menu: five lit windows (brief 20), every one playable; solved scenarios ticked and greyed (no number, no DONE) and kept across a
 // reload; a replay keeps the fewer missteps and restarts the clock; ?ch=1 skips the menu; Charity on Claim.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +6,8 @@ import { chromium } from 'playwright';
 import { startServer, windowed } from './_server.js';
 import { SCRIPT } from '../../js/script.js';
 import { openGame, throughIntro, pickScenario, run, dismiss, playShortest, charitySays } from './_play.js';
+import { menuLayout, cropBox, WINDOWS, serializeDone } from '../../js/menu.js';
+import { fitStage } from '../../js/engine/stage.js';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -17,38 +19,104 @@ const backToMenu = async (page) => {
   await page.waitForTimeout(400);
 };
 
-for (const [w, h] of [[844, 390], [667, 375]]) {
-  test(`${w}x${h}: five rows from the script, all five enabled, 44 px, no scrolling`, async () => {
+// ---- five lit windows (Warp brief 20) ----
+const SIZES = [[844, 390], [667, 375]];
+const seeded = (done) => (page) => page.addInitScript((raw) => { if (!sessionStorage.getItem('oq.seeded')) { sessionStorage.setItem('oq.done', raw); sessionStorage.setItem('oq.seeded', '1'); } }, serializeDone(done));
+/** What the menu shows: per column its words, its picture's state, its boxes. */
+const columns = (page) => page.evaluate(() => [...document.querySelectorAll('.menu-row')].map((b) => {
+  const img = b.querySelector('img.mr-room'), r = (el) => { const q = el.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, b: q.bottom, r: q.right }; };
+  const hook = b.querySelector('.mr-hook'), plate = b.querySelector('.mr-plate'), cs = img && getComputedStyle(img);
+  return {
+    ch: b.dataset.ch, disabled: b.disabled, ariaDisabled: b.getAttribute('aria-disabled'), label: b.getAttribute('aria-label'), text: b.innerText.replace(/\s+/g, ' ').trim(),
+    name: b.querySelector('.mr-name')?.innerText, hook: hook?.innerText, soon: b.querySelector('.mr-soon')?.innerText ?? null,
+    tick: b.querySelectorAll('.mr-tick').length, blinds: b.querySelectorAll('.mr-blinds').length, done: b.classList.contains('done'),
+    img: img && { src: img.getAttribute('src'), complete: img.complete, nw: img.naturalWidth, nh: img.naturalHeight, fit: cs.objectFit, pos: cs.objectPosition, filter: cs.filter, render: cs.imageRendering, box: r(img) },
+    box: r(b), plate: r(plate), hookBox: r(hook), hookOverflow: hook.scrollHeight - hook.clientHeight, plateOverflow: plate.scrollHeight - plate.clientHeight,
+    plateBg: getComputedStyle(plate).backgroundColor, nameColor: getComputedStyle(b.querySelector('.mr-name')).color, hookColor: getComputedStyle(hook).color, cursor: getComputedStyle(b).cursor,
+  };
+}));
+const sceneBox = (page) => page.evaluate(() => { const q = document.querySelector('#scene-box').getBoundingClientRect(), l = document.querySelector('#col-l').getBoundingClientRect(), r = document.querySelector('#col-r').getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, b: q.bottom, r: q.right, colL: l.right, colR: r.left }; });
+
+for (const [w, h] of SIZES) {
+  const L = menuLayout(fitStage(w, h).sceneW, fitStage(w, h).sceneH);
+  test(`${w}x${h}: five lit windows in order, each room picture loaded and shown at its own pixels, the words from the script, everything inside the scene, nothing cut`, async () => {
     const { ctx, page } = await openGame(browser, server, { w, h });
     assert.equal(await page.evaluate(() => document.body.dataset.screen), 'MENU');
     assert.equal(await page.locator('.menu h2').innerText(), SCRIPT['menu.title']);
     assert.equal(await page.locator('.menu-hint').innerText(), SCRIPT['menu.hint']);
-    const rows = page.locator('.menu-row');
-    assert.equal(await rows.count(), 5);
-    assert.deepEqual(await rows.evaluateAll((bs) => bs.map((b) => b.disabled)), [false, false, false, false, false]);
-    for (let n = 1; n <= 5; n++) {
-      const t = (await rows.nth(n - 1).innerText()).replace(/\s+/g, ' ');
-      assert.ok(t.includes(SCRIPT[`menu.ch${n}.name`]) && t.includes(SCRIPT[`menu.ch${n}.hook`]), t);
+    await page.waitForFunction(() => [...document.querySelectorAll('img.mr-room')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 9000 });
+    const cols = await columns(page), sc = await sceneBox(page);
+    assert.deepEqual(cols.map((c) => c.ch), ['1', '2', '3', '4', '5']);
+    for (const c of cols) {
+      const n = Number(c.ch), crop = cropBox(n, L);
+      assert.equal(c.name, SCRIPT[`menu.ch${n}.name`]); assert.equal(c.hook, SCRIPT[`menu.ch${n}.hook`]);
+      assert.equal(c.disabled, false); assert.equal(c.tick, 0); assert.equal(c.blinds, 0); assert.equal(c.soon, null);
+      assert.equal(c.img.src, WINDOWS[n].plate); assert.ok(c.img.complete && c.img.nw === 320 && c.img.nh === 200, `the room plate at game size: ${JSON.stringify(c.img)}`);
+      assert.equal(c.img.fit, 'none'); assert.equal(c.img.pos, `${-crop.x}px ${-crop.y}px`); assert.equal(c.img.render, 'pixelated');
+      assert.deepEqual([c.img.box.w, c.img.box.h], [crop.w, crop.h], `drawn 1:1 at the crop's size ${JSON.stringify(c.img.box)}`);
+      assert.equal(c.img.filter, 'none');
+      assert.equal(Math.round(c.box.w), L.col, `a column of ${L.col}`);
+      assert.ok(c.box.w >= 44 && c.box.h >= 44);
+      assert.ok(c.box.x >= sc.x - 0.5 && c.box.r <= sc.r + 0.5 && c.box.y >= sc.y - 0.5 && c.box.b <= sc.b + 0.5, `column ${n} inside the scene: ${JSON.stringify(c.box)} in ${JSON.stringify(sc)}`);
+      assert.ok(c.box.x >= sc.colL - 0.5 && c.box.r <= sc.colR + 0.5, `column ${n} clear of the side columns`);
+      assert.ok(c.hookOverflow <= 1 && c.plateOverflow <= 1, `column ${n}: the hook fits its plate (${c.hookOverflow}, ${c.plateOverflow})`);
+      assert.ok(c.hookBox.b <= c.plate.b - 2 + 0.5 && c.hookBox.b <= sc.b + 0.5, `column ${n}: the hook's last line is inside its plate and the scene (${c.hookBox.b} vs ${c.plate.b})`);
+      assert.ok(c.plate.b <= sc.b + 0.5, `column ${n}: the plate ends inside the scene`);
     }
-    assert.doesNotMatch(await page.locator('.menu').innerText(), /coming soon/);          // every row plays now
-    const bad = await page.evaluate(() => {
-      const b = document.querySelector('#scene-box').getBoundingClientRect(), m = document.querySelector('.menu');
-      const out = [];
-      if (m.scrollHeight > m.clientHeight + 1) out.push('menu scrolls');
-      for (const r of document.querySelectorAll('.menu-row')) {
-        const q = r.getBoundingClientRect();
-        if (q.height < 44 || q.width < 44) out.push(`row ${q.width}x${q.height}`);
-        if (q.top < b.top || q.bottom > b.bottom + 0.5 || q.left < b.left || q.right > b.right + 0.5) out.push(`row outside ${JSON.stringify(q)}`);
-        for (const s of r.querySelectorAll('span')) if (s.scrollHeight > r.clientHeight + 1) out.push(`text overflows: ${s.textContent}`);
-        if (r.scrollHeight > r.clientHeight + 1) out.push(`row overflows: ${r.textContent.trim().slice(0, 30)}`);
-      }
-      return out;
-    });
-    assert.deepEqual(bad, []);
+    const text = await page.locator('.menu').innerText();
+    assert.doesNotMatch(text, /DONE|coming soon|\d{2,}|score/i);
     assert.equal(await page.locator('#btn-menu-claim').count(), 0, 'no claim before a scenario is done');
     await page.locator('.menu-row[data-ch="3"]').click();
     await page.waitForFunction(() => document.body.dataset.screen === 'CHAPTER');
-    assert.equal(await page.evaluate(() => window.__oq.chapter.state), 'card', 'row 3 opens scenario 3');
+    assert.equal(await page.evaluate(() => window.__oq.chapter.state), 'card', 'column 3 opens scenario 3');
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
+  });
+
+  test(`${w}x${h}: solved (two of them) shows the tick and the grey state on those columns only, with no DONE word, and still opens the scenario; Claim is there`, async () => {
+    const ctx2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await windowed(ctx2);
+    const page = await ctx2.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e));
+    await seeded({ 2: 0, 4: 1 })(page);
+    await page.goto(server.baseURL, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__oq?.ready === true);
+    await throughIntro(page);
+    assert.equal(await page.locator('#sb-done').innerText(), 'Solved: 2 of 5');
+    const cols = await columns(page), ready = cols.filter((c) => !['2', '4'].includes(c.ch)), done = cols.filter((c) => ['2', '4'].includes(c.ch));
+    for (const c of done) {
+      assert.equal(c.tick, 1); assert.ok(c.done); assert.equal(c.disabled, false);
+      assert.equal(c.img.filter, 'grayscale(1)');
+      assert.equal(c.plateBg, 'rgb(214, 214, 214)'); assert.equal(c.nameColor, 'rgb(122, 122, 122)'); assert.equal(c.hookColor, 'rgb(122, 122, 122)');
+      assert.doesNotMatch(c.text, /DONE/); assert.match(c.label, /Done\. Play again\.$/);
+      assert.ok(c.label.startsWith(SCRIPT[`menu.ch${c.ch}.name`]));
+    }
+    for (const c of ready) { assert.equal(c.tick, 0); assert.ok(!c.done); assert.equal(c.img.filter, 'none'); assert.equal(c.plateBg, 'rgb(255, 255, 255)'); }
+    assert.equal(await page.locator('.mr-tick').evaluateAll((els) => els.map((e) => `${e.getAttribute('role')}|${e.getAttribute('aria-label')}|${e.getBoundingClientRect().width}x${e.getBoundingClientRect().height}`)).then((a) => a.join(',')), 'img|Solved|20x20,img|Solved|20x20');
+    const tick = await page.evaluate(() => { const t = document.querySelector('.menu-row[data-ch="2"] .mr-tick').getBoundingClientRect(), win = document.querySelector('.menu-row[data-ch="2"] .mr-window').getBoundingClientRect(); return { dr: win.right - t.right, dt: t.top - win.top }; });
+    assert.deepEqual(tick, { dr: 3, dt: 3 }, 'the tick sits 3 px in from the window\'s top right');
+    assert.doesNotMatch(await page.locator('.menu').innerText(), /DONE|\d{2,}|score/i);
+    assert.ok(await page.locator('#btn-menu-claim').isVisible(), 'Claim once something is solved');
+    await page.locator('.menu-row[data-ch="2"]').click();
+    await page.waitForFunction(() => document.body.dataset.screen === 'CHAPTER');
+    assert.equal(await page.evaluate(() => window.__oq.chapter.state), 'card');
+    assert.deepEqual(errors, []);
+    await ctx2.close();
+  });
+
+  test(`${w}x${h}: a scenario made unavailable shows blinds and the coming-soon tag, is disabled and does not open; the rest still do`, async () => {
+    const { ctx, page } = await openGame(browser, server, { w, h });
+    await page.evaluate(() => window.__oq.menu.setAvailable([1, 2, 4, 5]));
+    const cols = await columns(page), sc = await sceneBox(page), c3 = cols.find((c) => c.ch === '3');
+    assert.equal(c3.disabled, true); assert.equal(c3.ariaDisabled, 'true'); assert.equal(c3.blinds, 1); assert.equal(c3.soon, SCRIPT['menu.soon']); assert.equal(c3.cursor, 'not-allowed');
+    assert.equal(c3.tick, 0); assert.ok(c3.label.includes(SCRIPT['menu.soon']));
+    assert.ok(c3.plate.b <= sc.b + 0.5 && c3.plateOverflow <= 1, `the tag fits in the plate: ${JSON.stringify(c3)}`);
+    for (const c of cols.filter((c) => c.ch !== '3')) { assert.equal(c.disabled, false); assert.equal(c.blinds, 0); assert.equal(c.soon, null); }
+    await page.locator('.menu-row[data-ch="3"]').click({ force: true }).catch(() => {});
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.body.dataset.screen), 'MENU', 'still on the menu');
+    await page.locator('.menu-row[data-ch="4"]').click();
+    await page.waitForFunction(() => document.body.dataset.screen === 'CHAPTER');
+    assert.deepEqual(page.errors, []);
     await ctx.close();
   });
 }
@@ -62,8 +130,8 @@ test('solving scenario 1 ticks it, with no number; the status bar counts it; the
   await backToMenu(page);
   const row = page.locator('.menu-row[data-ch="1"]');
   assert.equal(await row.locator('.mr-tick').count(), 1);
-  assert.equal((await row.locator('.mr-mark').innerText()).trim(), SCRIPT['menu.done']);
-  assert.doesNotMatch(await page.locator('.menu').innerText(), /\d{2,}|score/i, 'no number on the menu');
+  assert.ok(await row.evaluate((b) => b.classList.contains('done')));
+  assert.doesNotMatch(await page.locator('.menu').innerText(), /\d{2,}|score|DONE/i, 'no number and no DONE on the menu');
   assert.ok(await page.locator('#btn-menu-claim').isVisible(), 'the menu carries the claim button once one is solved');
   assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oq.done'))), { v: 2, done: { 1: 0 } });
 
