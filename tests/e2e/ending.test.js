@@ -168,7 +168,7 @@ test('COMPLETE: the four strings; REDEEMED sticks across a reload; Play more kee
   assert.equal(await page.evaluate(() => window.__oq.claimed), true, 'claimed survives a reload in the session');
   await throughIntro(page);
   assert.equal(await page.locator('.menu-row[data-ch="1"] .mr-tick').count(), 1, 'the solved mark is kept');
-  assert.equal(await page.locator('#btn-menu-claim').innerText(), SCRIPT['complete.show']);
+  assert.equal(await page.locator('#btn-menu-claim').getAttribute('aria-label'), SCRIPT['complete.show']);   // the narrow columns show its short label
   await page.click('#btn-menu-claim');
   await page.waitForFunction(() => document.body.dataset.screen === 'COMPLETE', null, { timeout: 3000 });
   assert.equal(await page.locator('#charity').count(), 0);

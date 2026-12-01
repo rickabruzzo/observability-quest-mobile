@@ -141,9 +141,6 @@ THE RELEASE ENGINEER
 ### menu.ch5.hook
 Three people, one Friday deploy, and eleven customers who can't sign up.
 
-### menu.done
-DONE
-
 ### after.prompt
 One story down. The prize is yours — or the night is young.
 
@@ -1505,6 +1502,9 @@ Play more
 
 ### complete.show
 My prize
+
+### complete.show.short
+Prize
 
 ### complete.again.note
 More incidents, same hero. The prize is yours already.

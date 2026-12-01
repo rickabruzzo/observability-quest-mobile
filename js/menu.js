@@ -42,6 +42,34 @@ export function solvedCount(done) {
   return Object.keys(done).length;
 }
 
+// ---- five lit windows (Warp brief 20): the design is handbacks/2026-12-01-art-scenario-menu.md ----
+/** The room plates are the game's, at game size. */
+export const PLATE_W = 320, PLATE_H = 200;
+/** Each scenario's window looks into its room: the plate, and the crop's centre column and its top row for the 88-row window (Rick's picks). */
+export const WINDOWS = {
+  1: { plate: 'assets/rooms/R1_exec_floor.png', x: 262, y: 70 },
+  2: { plate: 'assets/rooms/R2_war_room.png', x: 286, y: 55 },
+  3: { plate: 'assets/rooms/R3_bullpen.png', x: 90, y: 40 },          // moved right in the frame
+  4: { plate: 'assets/rooms/R4_ops_room.png', x: 266, y: 60 },
+  5: { plate: 'assets/rooms/R5_loft.png', x: 286, y: 77 },            // up, to see more of him
+};
+const ROW_PAD = 8, COL_GAP = 6, FRAME = 8;                             // the columns' side padding and gap; a window's frame, both sides together
+const TALL = 88, SHORT = 62;                                           // the glass's rows: the design's 844×390 window, and its 667×375 one
+/**
+ * The columns for a scene (CSS px): five of `col`, the glass `crop` wide and tall (shown 1:1 from the plate) and the window `win`
+ * tall with its frame. A scene 370 tall or more takes the tall window; shorter ones the short, so the nameplate keeps its lines.
+ */
+export function menuLayout(sceneW, sceneH) {
+  const col = Math.floor((sceneW - 2 * ROW_PAD - 4 * COL_GAP) / 5), h = sceneH >= 370 ? TALL : SHORT;
+  return { col, crop: { w: col - 2 * FRAME, h }, win: h + FRAME };
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+/** The plate pixels a scenario's window shows: centred on its column, its middle row the same at either height, kept inside the plate. */
+export function cropBox(ch, layout) {
+  const { x, y } = WINDOWS[ch], { w, h } = layout.crop;
+  return { x: clamp(Math.round(x - w / 2), 0, PLATE_W - w), y: clamp(y + Math.round((TALL - h) / 2), 0, PLATE_H - h), w, h };
+}
+
 export function menuRows(script, done, available = AVAILABLE) {
   return SCENARIOS.map((ch) => ({
     ch,

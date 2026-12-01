@@ -67,7 +67,7 @@ def test_committed_script_js_matches_the_markdown():
 def test_the_real_script_has_every_chapter_one_and_menu_slot():
     with open(bs.SRC, encoding='utf-8') as f:
         script = bs.parse(f.read())
-    for k in ['menu.title', 'menu.hint', 'menu.done', 'after.prompt', 'after.claim', 'after.more',
+    for k in ['menu.title', 'menu.hint', 'complete.show.short', 'after.prompt', 'after.claim', 'after.more',
               'ch1.card.title', 'ch1.room.enter', 'ch1.hc.step2.result', 'ch1.verdict', 'help.window']:
         assert script.get(k), k
     for n in range(1, 6):
