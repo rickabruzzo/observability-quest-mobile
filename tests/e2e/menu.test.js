@@ -227,3 +227,29 @@ test('Claim: Charity\'s portrait, her header, the clean line, the count line, th
   assert.equal(await page.locator('#charity').count(), 0, 'no Charity the second time');
   await ctx.close();
 });
+
+// Review (Cloud Claude, 2026-12-01): every label in the side columns fits its button. At 667x375 the columns are
+// narrow and each button shows its short label; Claim and My prize had none, so the whole word ran out of the button.
+for (const [w, h] of SIZES) {
+  test(`${w}x${h}: the side columns' buttons show their whole label, Claim and My prize included`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await windowed(ctx);
+    const page = await ctx.newPage();
+    await seeded({ 1: 0 })(page);
+    const open = async () => { await page.goto(server.baseURL, { waitUntil: 'load' }); await page.waitForFunction(() => window.__oq?.ready === true); await throughIntro(page); };
+    await open();
+    const fits = () => page.evaluate(() => [...document.querySelectorAll('#col-l .btn-sierra, #col-r .btn-sierra')].map((b) => {
+      const shown = [...b.querySelectorAll('.long, .short')].find((s) => getComputedStyle(s).display !== 'none');
+      const B = b.getBoundingClientRect(), T = shown.getBoundingClientRect();
+      return { id: b.id, text: shown.textContent, inside: T.left >= B.left - 0.5 && T.right <= B.right + 0.5, label: b.getAttribute('aria-label') };
+    }));
+    for (const f of await fits()) assert.ok(f.inside, `${f.id}: "${f.text}" runs out of its button`);
+    const claim = (await fits()).find((f) => f.id === 'btn-menu-claim');
+    assert.ok(claim, 'Claim is shown once something is solved');
+    assert.equal(claim.label, SCRIPT['claim.button'], 'its accessible name is the whole word');
+    await page.evaluate(() => sessionStorage.setItem('oq.claimed', '1')); await open();
+    const mine = (await fits()).find((f) => f.id === 'btn-menu-claim');
+    assert.ok(mine.inside, `My prize: "${mine.text}" runs out of its button`); assert.equal(mine.label, SCRIPT['complete.show']);
+    await ctx.close();
+  });
+}

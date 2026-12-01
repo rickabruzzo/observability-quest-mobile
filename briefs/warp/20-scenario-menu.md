@@ -75,3 +75,9 @@ Likely: `js/screens/menu.js`, `js/menu.js`, `css/game.css`, their tests. Nothing
 
 `handbacks/<date>-warp-scenario-menu.md`: what you built, the judgment calls, the three suites' counts, and
 captures of the menu at 844×390 with nothing solved and with two solved, and at 667×375 with two solved.
+
+## Review (Cloud Claude, 2026-12-01)
+
+Built as briefed (`handbacks/2026-12-01-warp-scenario-menu.md`); reviewed in
+`handbacks/2026-12-01-cloud-scenario-menu-review.md`. Changed in review: My prize has a short label, "Prize"
+(`complete.show.short`), for the narrow side columns, and `menu.done` is gone from the script.

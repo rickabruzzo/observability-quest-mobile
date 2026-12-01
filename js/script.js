@@ -33,7 +33,6 @@ export const SCRIPT = {
   "menu.ch4.hook": "Battle night. Pilots can't get in. One engineer understands the code.",
   "menu.ch5.name": "THE RELEASE ENGINEER",
   "menu.ch5.hook": "Three people, one Friday deploy, and eleven customers who can't sign up.",
-  "menu.done": "DONE",
   "after.prompt": "One story down. The prize is yours — or the night is young.",
   "after.claim": "[Claim your prize]",
   "after.more": "[Another scenario]",
@@ -470,5 +469,6 @@ export const SCRIPT = {
   "complete.redeemed": "REDEEMED",
   "complete.again": "Play more",
   "complete.show": "My prize",
+  "complete.show.short": "Prize",
   "complete.again.note": "More incidents, same hero. The prize is yours already."
 };

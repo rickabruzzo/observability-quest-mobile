@@ -82,7 +82,7 @@ export function createMenuScreen(game) {
         } });
         ctx.colR.appendChild(claim);
       } else if (which === 'show') {                                 // claimed already: straight back to the staff screen
-        claim = colButton({ id: 'btn-menu-claim', long: SCRIPT['complete.show'], className: 'go', onClick: () => { if (!wins.open) game.go('COMPLETE'); } });
+        claim = colButton({ id: 'btn-menu-claim', long: SCRIPT['complete.show'], short: SCRIPT['complete.show.short'], className: 'go', onClick: () => { if (!wins.open) game.go('COMPLETE'); } });
         ctx.colR.appendChild(claim);
       }
       /** What the browser tests read and poke: the layout in use, and the list of built scenarios (to see the coming-soon state). */
