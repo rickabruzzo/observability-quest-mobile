@@ -177,18 +177,35 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 .prompt[disabled] { background: #B8B8B8; color: #666; border-color: #777; box-shadow: none; cursor: default; text-decoration: line-through; }
 .prompt.exit { background: #E8E8E8; }
 
-/* ---- scenario menu ---- */
-.menu { position: absolute; left: 8px; right: 8px; top: 6px; bottom: 6px; display: flex; flex-direction: column; background: var(--sheet-white); color: #111; border-top: 6px solid #000; border-bottom: 6px solid #000; padding: 4px 10px 6px; }
-.menu h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: normal; color: var(--sheet-blue); text-align: center; line-height: 1.1; }
-.menu-hint { margin: 0 0 4px; font-size: 18px; line-height: 1.05; text-align: center; }
-.menu-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-height: 0; }
-.menu-row { flex: 1; min-height: 44px; max-height: 60px; display: grid; grid-template-columns: 18.5ch 1fr 6ch; align-items: center; gap: 6px; padding: 0 6px; background: var(--sheet-white); color: #111; border: 2px solid #111; box-shadow: 3px 3px 0 #555; font-family: var(--font-text); font-size: 18px; line-height: 1.05; text-align: left; cursor: pointer; }
-.menu-row:active:not([disabled]) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #555; }
-.menu-row .mr-name { color: var(--sheet-blue); }
-.menu-row .mr-mark { text-align: right; color: var(--sheet-red); }
-.menu-row .mr-mark b { display: block; font-weight: normal; }
-.menu-row[disabled] { color: #888; border-color: #999; box-shadow: none; cursor: default; }
-.menu-row[disabled] .mr-name, .menu-row[disabled] .mr-mark { color: #888; }
+/* ---- scenario menu: five lit windows (Warp brief 20; handbacks/2026-12-01-art-scenario-menu.md) ---- */
+/* the office building's facade at night; the title honey over it, the hint under; five columns, each one button */
+.menu { position: absolute; inset: 0; display: flex; flex-direction: column; background: #1A1A26; color: #E8E8E8; }
+.menu-head { flex: none; height: 70px; padding: 6px 12px 0; text-align: center; }
+.menu h2 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: normal; line-height: 22px; letter-spacing: 1px; color: var(--honey); }
+.menu-hint { margin: 2px 0 0; font-size: 16px; line-height: 16px; color: #E8E8E8; }
+.menu-rows { flex: 1; min-height: 0; display: flex; justify-content: center; gap: 6px; padding: 0 8px 6px; }
+.menu-row { flex: none; display: flex; flex-direction: column; align-items: stretch; margin: 0; padding: 0; border: 0; background: none; color: #111; text-align: left; font: inherit; cursor: pointer; }
+/* the window: a 4 px frame, a 2 px dark reveal inside it, the glass dark behind the room, a mullion down the middle */
+.mr-window { position: relative; display: flex; align-items: center; justify-content: center; border: 4px solid #5A5A6E; background: #0B0B12; overflow: hidden; }
+.mr-window::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #0B0B12; pointer-events: none; }
+.mr-room { display: block; object-fit: none; image-rendering: pixelated; }   /* the brief: pixelated, never scaled (shown 1:1, so it only matters on a scaled page) */
+.mr-mullion { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #5A5A6E; }
+.mr-sill { display: block; flex: none; height: 8px; margin: 0 -3px; background: #5A5A6E; border-bottom: 2px solid #0B0B12; }
+/* the nameplate: the game's window style, white with a hard shadow; the name in the sheet's blue, the hook in text type */
+.mr-plate { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; background: var(--sheet-white); border: 2px solid #111; box-shadow: 3px 3px 0 #555; }
+.mr-name { display: block; min-height: 35px; padding: 3px 5px 0; font-family: var(--font-display); font-size: 16px; line-height: 16px; color: var(--sheet-blue); }
+.mr-hook { display: block; padding: 1px 5px 4px; font-family: var(--font-text); font-size: 18px; line-height: 17px; color: #111; }
+.menu-row:active:not([disabled]) .mr-plate { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #555; }
+/* solved, replayable: the room grey, the tick at the window's top right, the plate and its words in the lighter greys (Rick's call; about 3.2:1) */
+.menu-row.done .mr-room { filter: grayscale(1); }
+.mr-tick { position: absolute; top: -1px; right: -1px; width: 20px; height: 20px; }
+.menu-row.done .mr-plate { background: #D6D6D6; border-color: #6E6E6E; }
+.menu-row.done .mr-name, .menu-row.done .mr-hook { color: #7A7A7A; }
+/* coming soon: blinds down over the glass, a dashed plate edge, the honey tag; it reads as disabled without grey */
+.menu-row[disabled] { cursor: not-allowed; }
+.mr-blinds { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, #B8B49A 0 5px, #8E8A72 5px 7px); }
+.menu-row.soon .mr-plate { border: 2px dashed #555555; }
+.mr-soon { display: block; margin: auto 0 0; padding: 0 5px; background: var(--honey); color: #000; font-family: var(--font-text); font-size: 17px; line-height: 20px; text-align: center; }
 
 /* ---- after the verdict: the prompt and its two buttons, centred; the timing summary only with ?stats=1 (brief 12) ---- */
 /* the screen to show booth staff (brief 17): a plain card in the window style over the dawn */
@@ -284,8 +301,6 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 .pcard .stat b { font-weight: normal; color: #8A2E1C; }
 .pcard .flavor { font-style: italic; font-size: calc(14px * var(--k)); line-height: calc(15px * var(--k)); color: #4A4636; border-top: 1px solid #B9AE8A; padding-top: 2px; }
 
-/* ---- scenario menu: a solved scenario's tick (drawn, so no glyph is needed) ---- */
-.mr-tick { display: inline-block; width: 0.35em; height: 0.7em; margin-right: 0.35em; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg) translateY(-0.12em); vertical-align: middle; }
 
 /* ---- Charity's verdict on Claim: her portrait takes over the scene (above any menu or summary) ---- */
 .charity { position: absolute; inset: 0; z-index: 3; background: #000; overflow: hidden; }

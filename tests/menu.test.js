@@ -86,3 +86,39 @@ test('the menu\'s button: Claim when something is solved and nothing claimed; "M
   assert.equal(menuButton({ 1: 0 }, true), 'show');
   assert.equal(menuButton({}, true), 'show', 'claimed with nothing solved this session (a cleared oq.done): the prize is still theirs');
 });
+
+// ---- five lit windows (Warp brief 20; the design is handbacks/2026-12-01-art-scenario-menu.md) ----
+import { WINDOWS, menuLayout, cropBox, PLATE_W, PLATE_H } from '../js/menu.js';
+test('each scenario looks into its own room plate at game size, centred where Rick put it', () => {
+  assert.deepEqual(Object.keys(WINDOWS).map(Number), SCENARIOS);
+  assert.deepEqual(WINDOWS[1], { plate: 'assets/rooms/R1_exec_floor.png', x: 262, y: 70 });
+  assert.deepEqual(WINDOWS[2], { plate: 'assets/rooms/R2_war_room.png', x: 286, y: 55 });
+  assert.deepEqual(WINDOWS[3], { plate: 'assets/rooms/R3_bullpen.png', x: 90, y: 40 });
+  assert.deepEqual(WINDOWS[4], { plate: 'assets/rooms/R4_ops_room.png', x: 266, y: 60 });
+  assert.deepEqual(WINDOWS[5], { plate: 'assets/rooms/R5_loft.png', x: 286, y: 77 });
+  assert.deepEqual([PLATE_W, PLATE_H], [320, 200]);
+  for (const w of Object.values(WINDOWS)) assert.ok(w.x >= 0 && w.x < PLATE_W && w.y >= 0 && w.y < PLATE_H, 'the centre is inside the picture');
+});
+test('the layout at the two phone sizes is the design\'s: five columns of 110 with a 94×88 window, or 103 with 87×62', () => {
+  assert.deepEqual(menuLayout(592, 370), { col: 110, crop: { w: 94, h: 88 }, win: 96 });
+  assert.deepEqual(menuLayout(555, 346), { col: 103, crop: { w: 87, h: 62 }, win: 70 });
+  const wide = menuLayout(656, 410);                                    // 932×430: the wide layout, columns take the width
+  assert.equal(wide.col, 123); assert.equal(wide.crop.w, 107); assert.equal(wide.crop.h, 88);
+  assert.equal(menuLayout(544, 340).crop.h, 62, '800×360 takes the shorter window');
+});
+test('the crop box: centred on the room\'s point, the top kept to the same middle at either height, and never outside the 320×200 plate', () => {
+  for (const [sw, sh] of [[592, 370], [555, 346], [656, 410], [544, 340]]) {
+    const L = menuLayout(sw, sh);
+    for (const ch of SCENARIOS) {
+      const b = cropBox(ch, L), w = WINDOWS[ch];
+      assert.deepEqual([b.w, b.h], [L.crop.w, L.crop.h]);
+      assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= PLATE_W && b.y + b.h <= PLATE_H, `${sw}×${sh} ch${ch}: ${JSON.stringify(b)}`);
+      assert.ok(w.x >= b.x && w.x < b.x + b.w && w.y + 44 >= b.y && w.y + 44 <= b.y + b.h + 1, `${sw}×${sh} ch${ch}: the point is in the crop ${JSON.stringify(b)}`);
+    }
+  }
+  const a = cropBox(1, menuLayout(592, 370)), b = cropBox(1, menuLayout(555, 346));
+  assert.deepEqual([a.x, a.y], [262 - 47, 70]);
+  assert.deepEqual([b.x, b.y], [Math.round(262 - 87 / 2), 70 + 13], 'the shorter window keeps the same middle: 13 rows lower');
+  assert.equal(cropBox(2, menuLayout(592, 370)).x, 320 - 94, 'the war room\'s centre is near the right edge: clamped');
+  assert.equal(cropBox(5, menuLayout(592, 370)).x, 320 - 94);
+});
