@@ -52,7 +52,7 @@ These are **the game's own era-look room plates**, `art-drops/2026-11-13-era-loo
 | Scene (between side columns) | 592×370 at x 126 | 555×346 at x 56 |
 | Header (title + hint) | 70 px tall, padding 6 px 12 px 0 | same |
 | Column row | padding 0 8 px, gap 6 px, 5 columns of **110** px | 5 of **103** px |
-| Window (frame included) | 110 × **96**: 4 px `#5A5A6E` frame, 2 px `#0B0B12` outline, a 2 px `#5A5A6E` mullion down the middle | 103 × **70** |
+| Window (frame included) | 110 × **96**: 4 px `#5A5A6E` frame, 2 px `#0B0B12` outline. No mullion: Rick had the one down the middle taken out, as it cut through the people | 103 × **70** |
 | Sill | 6 px `#5A5A6E`, 3 px wider each side, 2 px `#0B0B12` underline | same |
 | Nameplate | 6 px below the sill, fills the rest; white, 2 px `#111` border, 3 px `#555` hard shadow | same |
 | Name | GloryQuest 16/16 px, `#3C3CB4`, padding 3 px 5 px 0, min-height 35 px (2 lines) | same |
