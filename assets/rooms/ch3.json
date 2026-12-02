@@ -91,5 +91,13 @@
    "w": 57,
    "h": 37
   }
+ },
+ "wide": {
+  "R3_bullpen": {
+   "image": "R3_bullpen_wide.png",
+   "w": 384,
+   "h": 200,
+   "inset": 32
+  }
  }
 }

@@ -74,3 +74,10 @@ rooms at 768×400 under their own names, a mock of the room screen at 844×390 w
 
 Cloud Claude then cuts the rooms in, moves every room's floor, hotspots and pictures across by the 32 new pixels,
 and writes the Warp brief for the single column and the wider stage.
+
+## Review (Cloud Claude, 2026-12-01)
+
+Delivered and approved (`art-drops/2026-12-01-icons-and-wider-rooms/HANDBACK.md`), built in
+(`handbacks/2026-12-01-cloud-icons-and-wide-rooms.md`). The chapters' positions stay in the plate's own pixels with
+the wide picture's `inset`, rather than all moved by 32; only the floors reach into the new sides.
+

@@ -22,5 +22,13 @@
    "w": 76,
    "h": 138
   }
+ },
+ "wide": {
+  "R2_war_room": {
+   "image": "R2_war_room_wide.png",
+   "w": 384,
+   "h": 200,
+   "inset": 32
+  }
  }
 }
