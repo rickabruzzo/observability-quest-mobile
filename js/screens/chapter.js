@@ -13,7 +13,7 @@ import { colButton } from '../engine/ui.js';
 import { drawIcon, applyCursor, MARKER_MS } from '../engine/cursor.js';
 import { hotspotAt, nearestFloorPoint, heroScaleAt, frontsOver } from '../engine/room.js';
 import { createWindows } from '../engine/window.js';
-import { personaLine, speakerOf, talkWindow } from '../engine/conversation.js';
+import { personaLine, speakerOf, talkWindow, NARRATE_LINES } from '../engine/conversation.js';
 import { load as loadSprites } from '../anim/sprites.js';
 import { createTool, choose, promptsOf } from '../engine/prompts.js';
 import { createRunlog, summaryLines, formatMs, PHASES, PHASE_LABELS, COUNT_LABELS } from '../engine/runlog.js';
@@ -171,10 +171,18 @@ export function createChapterScreen(game) {
   const live = () => token;
   /** Shows a line and waits for the player to dismiss it; resolves false if the screen went away meanwhile.
    * The persona's own lines (`TITLE: …`) open the conversation window: their portrait, their name, the prefix dropped;
-   * in the room their talk frames play while the line is up. */
+   * in the room their talk frames play while the line is up. Any other line with the room behind it opens in the same
+   * corner, as wide, three lines tall, clear of him and of them (NARRATE_LINES); over a close-up it stays in the middle. */
+  const ROOM_BEHIND = ['room', 'decide', 'ending'];
   async function line(key, opts) {
     const t = live();
     const { spoken, text } = persona ? personaLine(say(key), persona.title) : { spoken: false, text: say(key) };
+    if (!spoken && ROOM_BEHIND.includes(state) && !opts?.where) {
+      const patch = art?.manifest.patches?.[room.image] ?? null;
+      const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(ch.persona?.where ?? 'top-left', patch, scale);
+      await wins.say(text, { ...opts, where: className, maxWidth, maxLines: NARRATE_LINES, clearAbove: heroBox().y * scale, minLines: 2 });
+      return t === live();
+    }
     if (spoken) {
       const patch = art?.manifest.patches?.[room.image] ?? null;
       const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(persona.where, patch, scale);
@@ -750,6 +758,8 @@ export function createChapterScreen(game) {
         get state() { return state; }, get mode() { return mode; }, get x() { return x; }, get y() { return y; }, get walking() { return plan !== null; },
         /** The sprite's box on the scene and its scale, from his feet's position. */
         get heroBox() { return heroBox(); },
+        /** Tests only: stand him at the floor point nearest (px, py), facing us, as a finished walk would leave him. */
+        standAt(px, py) { const p = nearestFloorPoint(room, { x: px, y: py }); stopWalk(); x = p.x; y = p.y; pose = 'idle'; view = 'front'; bob = 0; paint(gctx); return { x, y }; },
         get view() { return view; }, get pose() { return pose; }, get flip() { return flip; }, get busy() { return busy; }, get pcView() { return pcView; },
         get loaded() { return art !== null; }, get screensLoaded() { return hcArt !== null; },
         get window() { return wins.open ? { id: wins.serial, text: wins.element.dataset.text, pages: wins.pages, page: wins.page, lines: Number(wins.element.dataset.lines) } : null; },
