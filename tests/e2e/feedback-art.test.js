@@ -34,8 +34,9 @@ async function deployToRecover(n, page) {
   await pcPick(page, 'deploy'); assert.equal(await dismiss(page), SCRIPT[CHAPTERS[n].pc.deploy.line]);
   await page.waitForFunction(() => window.__oq.chapter.state === 'recover', null, { timeout: 9000 });
 }
-const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3).join(','), [x, y]);
-const region = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x, q.y, q.w, q.h).data].join(','), r);
+// pixels are read in the plate's own coordinates: in a room the plate sits `inset` in on the wide canvas (brief 21), 0 in a close-up
+const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x + (window.__oq.chapter?.inset ?? 0), y, 1, 1).data].slice(0, 3).join(','), [x, y]);
+const region = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x + (window.__oq.chapter?.inset ?? 0), q.y, q.w, q.h).data].join(','), r);
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 /** A DOM box in scene pixels. */
 const sceneBox = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / window.__oq.sceneW; return { x0: (r.left - sc.left) / k, x1: (r.right - sc.left) / k, y0: (r.top - sc.top) / k, y1: (r.bottom - sc.top) / k }; }, sel);
@@ -49,8 +50,8 @@ const spritePixels = (page, manifestUrl, name) => page.evaluate(async ([url, n])
   return out;
 }, [manifestUrl, name]);
 /** How many of a sprite's opaque pixels the scene shows at (x, y). */
-const matches = (page, pixels, x, y) => page.evaluate(([pix, x, y]) => {
-  const g = document.querySelector('#scene').getContext('2d');
+const matches = (page, pixels, x, y) => page.evaluate(([pix, x0, y]) => {
+  const g = document.querySelector('#scene').getContext('2d'), x = x0 + (window.__oq.chapter?.inset ?? 0);
   let n = 0;
   for (const [dx, dy, rgb] of pix) { const d = g.getImageData(x + dx, y + dy, 1, 1).data; if (`${d[0]},${d[1]},${d[2]}` === rgb) n++; }
   return n / pix.length;

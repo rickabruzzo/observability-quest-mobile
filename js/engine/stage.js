@@ -52,6 +52,8 @@ export function applyStage(root, fit) {
   root.style.setProperty('--col-w', `${fit.colW}px`);
   root.style.setProperty('--ui-scale', String(uiScale(fit)));
   root.style.setProperty('--msg-scale', String(fit.msgScale ?? 1));
+  root.style.setProperty('--area-w', `${fit.areaW}px`);
+  root.style.setProperty('--area-h', `${fit.areaH}px`);
 }
 
 export function isPortrait(w, h) {

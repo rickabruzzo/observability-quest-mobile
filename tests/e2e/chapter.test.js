@@ -307,7 +307,7 @@ test('the monitor close-up: the chart once a visit, a tap steps a box, Back and 
   await inState(page, 'room');
   await tapSpot(page, 'monitor');
   assert.equal(await dismiss(page), SCRIPT['ch1.monitor.chart'], 'once per visit');
-  await page.mouse.click(sc.x + 0.5 * sc.width, sc.y + (190 / 200) * sc.height);             // off the glass
+  await tapRoom(page, 160, 190);             // off the glass
   await inState(page, 'room');
   assert.equal((await run(page)).counts.wall, 2);
   assert.ok((await run(page)).phases.wall > 0);
@@ -462,7 +462,7 @@ const talkWindow = (page) => page.evaluate(() => {
   if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) painted++; }
   const fontPx = Math.min(...[...el.querySelectorAll('.msg-line, .msg-name')].map((n) => parseFloat(getComputedStyle(n).fontSize)));
   return { talk: el.classList.contains('talk'), name: name?.textContent ?? null, text: el.dataset.text, fontPx,
-    box: { x: r.left - sc.left, y: r.top - sc.top, w: r.width, h: r.height }, scene: { w: sc.width, h: sc.height }, sceneW: window.__oq.sceneW, inset: window.__oq.chapter.inset,
+    box: { x: r.left - sc.left, y: r.top - sc.top, w: r.width, h: r.height }, scene: { w: sc.width, h: sc.height }, sceneW: window.__oq.sceneW, inset: window.__oq.chapter.inset, msgScale: window.__oq.fit.msgScale,
     canvas: c ? { w: c.width, h: c.height, css: c.getBoundingClientRect().height, painted } : null, heroX: window.__oq.chapter.x };
 });
 
@@ -478,7 +478,7 @@ for (const [w, h] of PHONES) {
     assert.notEqual(m.text, SCRIPT['ch1.cto.call.1']);
     assert.ok(m.canvas && m.canvas.w > 0 && m.canvas.h > 0, 'the portrait has a size');
     assert.ok(m.canvas.painted > m.canvas.w * m.canvas.h * 0.5, `the portrait is painted (${m.canvas.painted})`);
-    assert.ok(m.canvas.css >= 64, `portrait ${m.canvas.css} CSS px tall`);              // as tall as the name and two lines (brief 18 review)
+    assert.ok(m.canvas.css >= 64 * m.msgScale - 0.5, `portrait ${m.canvas.css} CSS px tall (windows at ${m.msgScale})`);              // as tall as the name and two lines (brief 18 review); the window shrinks with a small wide room (brief 21)
     assert.ok(m.fontPx >= 14, `font ${m.fontPx}`);
     // inside the scene
     assert.ok(m.box.x >= -0.5 && m.box.y >= -0.5 && m.box.x + m.box.w <= m.scene.w + 0.5 && m.box.y + m.box.h <= m.scene.h + 0.5, JSON.stringify(m.box));
@@ -521,7 +521,7 @@ test('reduced motion: the portrait is the still, and her line is complete at onc
 /** The card measured: its box, every text node's box, the smallest font, the picture's natural size. */
 const cardMetrics = (page) => page.evaluate(() => {
   const dim = document.querySelector('#persona-card'), card = dim.querySelector('.pcard'), cr = card.getBoundingClientRect();
-  const sc = document.querySelector('#scene').getBoundingClientRect();
+  const sc = document.querySelector('#area').getBoundingClientRect();           // the card lies over the whole space the scene is centred in (brief 21)
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), texts = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.textContent.trim()) continue;
@@ -598,7 +598,7 @@ test('after a tool is tried the options are the decision and the card; showing t
 });
 
 for (const [w, h] of PHONES) {
-  test(`${w}x${h}: every text node of the card is inside it, nothing clipped, no font under 14 px; the card is 5:7 at 94% of the scene`, async () => {
+  test(`${w}x${h}: every text node of the card is inside it, nothing clipped, no font under 14 px; the card is 5:7 at 94% of the stage's space`, async () => {
     const { ctx, page } = await openGame(browser, server, { w, h, query: '?ch=1' });
     await into(page);
     await tapSpot(page, 'cto');
@@ -697,7 +697,8 @@ for (const [w, h] of PHONES) {
 // which is far bigger than the persona. In room 3 that left a strip of the TV that never took the page's tint, and in
 // room 4 it stopped the chat column and the health line short. The wall is kept out of `persona.covers` only: the
 // few rectangles where the plate's figure really stands in front of the display.
-const sceneRect = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x, q.y, q.w, q.h).data].join(','), r);
+/** The scene's pixels in a rectangle given in the plate's own pixels: in a room the plate sits `inset` in (brief 21). */
+const sceneRect = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x + (window.__oq.chapter?.inset ?? 0), q.y, q.w, q.h).data].join(','), r);
 
 test('room 3: the TV\'s page tints as one piece — the strip beside the developer flickers with the rest of it', async () => {
   const { ctx, page } = await openGame(browser, server, { query: '?ch=3' });
@@ -707,7 +708,7 @@ test('room 3: the TV\'s page tints as one piece — the strip beside the develop
   assert.ok(L.x >= patch.x && L.x < patch.x + patch.w && L.y >= patch.y && L.y < patch.y + patch.h && R.x >= patch.x + patch.w);
   const seen = [];
   for (let i = 0; i < 28; i++) {
-    seen.push(await page.evaluate(([l, r]) => { const g = document.querySelector('#scene').getContext('2d'); return [l, r].map((q) => [...g.getImageData(q.x, q.y, 1, 1).data].join(',')); }, [L, R]));
+    seen.push(await page.evaluate(([l, r]) => { const g = document.querySelector('#scene').getContext('2d'), ins = window.__oq.chapter.inset; return [l, r].map((q) => [...g.getImageData(q.x + ins, q.y, 1, 1).data].join(',')); }, [L, R]));
     await page.waitForTimeout(110);
   }
   const moved = (k) => seen.map((s) => s[k] !== seen[0][k]);

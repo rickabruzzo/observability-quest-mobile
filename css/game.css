@@ -282,9 +282,11 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 /* the persona's options: up to three prompts low over the cube, clear of the hero and the CTO */
 .decide-prompts { position: absolute; left: 3%; bottom: 10px; display: flex; flex-direction: column; gap: 6px; width: 44%; pointer-events: auto; }   /* over the cube: the hero and the CTO stay in view */
 
-/* ---- the persona card (brief 07): our own trading-card frame, 5:7, 94% of the scene's height, over the dimmed room.
-   Sizes are for a 667×375 phone (scene 347 tall) and scale with the scene through --k. ---- */
-.pcard-dim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.55); cursor: pointer; --k: calc(var(--scene-h) / 346px); }   /* 346: the scene on a 667×375 phone */
+/* ---- the persona card (brief 07): our own trading-card frame, 5:7, 94% of the stage's height, over the dimmed room.
+   Sizes are for a 667×375 phone (scene 347 tall) and scale with the space through --k. Since brief 21 the card lies over the
+   whole space the scene is centred in (#area), not the scene box: on a 667×375 phone the wide room is letterboxed to 309 px
+   and a card sized by it would set its type under 14 px. ---- */
+.pcard-dim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.55); cursor: pointer; --k: calc(var(--area-h, var(--scene-h)) / 346px); }   /* 346: the scene on a 667×375 phone before brief 21 */
 .pcard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 94%; aspect-ratio: 5 / 7;
          box-sizing: border-box; padding: calc(6px * var(--k)); background: #2A3346; border: 3px solid #0E1220;
          box-shadow: 0 0 0 2px #C9A227, 4px 5px 0 #000; font-family: var(--font-text); color: #1A1C22;

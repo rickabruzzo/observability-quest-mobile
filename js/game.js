@@ -29,6 +29,7 @@ ctx2d.imageSmoothingEnabled = false;
 const ctx = {
   canvas, ctx2d,
   overlay: document.getElementById('overlay'),
+  area: document.getElementById('area'),                   // the space the scene is centred in (brief 21): a modal over the whole of it goes here
   colR: document.getElementById('col-r'),                 // the one thumb column (brief 21); every screen's buttons go here
   /** The picture's width in its own pixels: 320, or a room's 384 (brief 21). The canvas is that wide; the stage fits it. */
   get pxW() { return canvas.width; },

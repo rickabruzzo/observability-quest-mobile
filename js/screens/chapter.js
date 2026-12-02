@@ -288,7 +288,7 @@ export function createChapterScreen(game) {
       };
       base.onerror = crop; base.src = pic.src;
     } else crop();
-    ctx.overlay.appendChild(dim);
+    (ctx.area ?? ctx.overlay).appendChild(dim);            // over the whole space, not only the scene box (brief 21): the card keeps its size on a letterboxed room
     paint(ctx);
     return new Promise((done) => {
       const close = () => {
