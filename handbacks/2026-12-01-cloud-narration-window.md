@@ -47,3 +47,16 @@ tallest on screen, and its opening line.
 
 The opening line of each room, and Look on a few things. The windows now cover the top of the room's picture in
 that corner (in room 3, part of the wall display and the poster); the hero and the persona stay in view.
+
+## Then: narrower (Rick, 2026-12-01)
+
+Rick, on the first version: "The guitar one looks good, the system map box looks too big and dominates the screen.
+Lets shrink the width some." The narration is now **never wider than half the room** (`NARRATE_W`, 160 room px),
+about the guitar room's width (165): room 2's window, 207 across the system map, is 160 now, and the others match.
+Still three lines a page (two where three would touch his head), so a long line takes a page or two more. The
+browser test checks the width in every room at both sizes.
+
+| Tree | Unit | Python | Browser |
+|---|---|---|---|
+| `desktop/narration-width` | 493 | 158 | 223 |
+

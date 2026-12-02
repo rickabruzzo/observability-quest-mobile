@@ -59,5 +59,8 @@ export const TALK_LINES = 2;
  * cover the character or the NPC."
  */
 export const NARRATE_LINES = 3;
+/** And never wider than half the room (room px): room 2's window ran 207 px across the system map; Rick: "too big and
+ * dominates the screen. Lets shrink the width some." The guitar room's, which he liked, was 165. */
+export const NARRATE_W = 160;
 /** Clear of his head means the window's outline ends at least this many CSS px above the top of his hair (brief 18). */
 export const HEAD_CLEAR = 2;

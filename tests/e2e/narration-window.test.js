@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { startServer } from './_server.js';
 import { CHAPTERS } from '../../js/chapters/index.js';
-import { NARRATE_LINES, HEAD_CLEAR } from '../../js/engine/conversation.js';
+import { NARRATE_LINES, NARRATE_W, HEAD_CLEAR } from '../../js/engine/conversation.js';
 import { openGame, ch } from './_play.js';
 import { SCRIPT } from '../../js/script.js';
 
@@ -26,7 +26,7 @@ const measure = (page) => page.evaluate(() => {
   const el = document.querySelector('.msg'), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect();
   const ow = parseFloat(getComputedStyle(el).outlineWidth) || 0, k = sc.width / 320, hb = window.__oq.chapter.heroBox;
   return {
-    k, cls: el.className, lines: window.__oq.chapter.window.lines, page: window.__oq.chapter.window.page, pages: window.__oq.chapter.window.pages,
+    k, ow, cls: el.className, lines: window.__oq.chapter.window.lines, page: window.__oq.chapter.window.page, pages: window.__oq.chapter.window.pages,
     shown: [...el.querySelectorAll('.msg-line')].map((l) => l.textContent),
     box: { left: r.left - sc.left - ow, right: r.right - sc.left + ow, top: r.top - sc.top - ow, bottom: r.bottom - sc.top + ow },
     head: hb.y * k, hero: { left: hb.x * k, right: (hb.x + hb.w) * k, top: hb.y * k, bottom: (hb.y + hb.h) * k },
@@ -48,6 +48,7 @@ for (const n of NS) {
       assert.ok(!m.cls.split(' ').includes('center'), `${at}: not in the middle`);
       assert.ok(m.lines === NARRATE_LINES || m.lines === 2, at);                  // three, or two where three would touch his head
       assert.ok(m.box.bottom <= m.head - HEAD_CLEAR + 0.5, `${at}: covers his head`);
+      assert.ok(m.box.right - m.box.left - 2 * m.ow <= NARRATE_W * m.k + 0.5, `${at}: ${(m.box.right - m.box.left).toFixed(1)} wide, more than ${NARRATE_W} room px`);   // Rick: the system map box "dominates the screen"
       const p = { left: patch.x * m.k, right: (patch.x + patch.w) * m.k, top: patch.y * m.k, bottom: (patch.y + patch.h) * m.k };
       const hits = m.box.right > p.left + 0.5 && m.box.left < p.right - 0.5 && m.box.bottom > p.top + 0.5 && m.box.top < p.bottom - 0.5;
       assert.ok(!hits, `${at}: the window ${JSON.stringify(m.box)} is over the persona's patch ${JSON.stringify(p)}`);

@@ -13,7 +13,7 @@ import { colButton } from '../engine/ui.js';
 import { drawIcon, applyCursor, MARKER_MS } from '../engine/cursor.js';
 import { hotspotAt, nearestFloorPoint, heroScaleAt, frontsOver } from '../engine/room.js';
 import { createWindows } from '../engine/window.js';
-import { personaLine, speakerOf, talkWindow, NARRATE_LINES } from '../engine/conversation.js';
+import { personaLine, speakerOf, talkWindow, NARRATE_LINES, NARRATE_W } from '../engine/conversation.js';
 import { load as loadSprites } from '../anim/sprites.js';
 import { createTool, choose, promptsOf } from '../engine/prompts.js';
 import { createRunlog, summaryLines, formatMs, PHASES, PHASE_LABELS, COUNT_LABELS } from '../engine/runlog.js';
@@ -180,7 +180,7 @@ export function createChapterScreen(game) {
     if (!spoken && ROOM_BEHIND.includes(state) && !opts?.where) {
       const patch = art?.manifest.patches?.[room.image] ?? null;
       const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(ch.persona?.where ?? 'top-left', patch, scale);
-      await wins.say(text, { ...opts, where: className, maxWidth, maxLines: NARRATE_LINES, clearAbove: heroBox().y * scale, minLines: 2 });
+      await wins.say(text, { ...opts, where: className, maxWidth: Math.min(maxWidth, Math.floor(NARRATE_W * scale)), maxLines: NARRATE_LINES, clearAbove: heroBox().y * scale, minLines: 2 });
       return t === live();
     }
     if (spoken) {
