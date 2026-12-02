@@ -15,7 +15,7 @@ export const ROOM = {
   // the floor (brief 11): the aisle between the cubicle (to x 135) and the CTO's desk (from x 205), from the back
   // wall at y 135 to the front, plus the strip across the front below y 186; his scale is 108 px with his feet on
   // y 182 (the office chair's back reaches his waist), zero at the horizon y 40
-  floor: [[136, 135], [204, 135], [204, 186], [319, 186], [319, 199], [0, 199], [0, 186], [136, 186]],
+  floor: [[136, 135], [204, 135], [204, 186], [351, 186], [351, 199], [-32, 199], [-32, 186], [136, 186]],   // the front strip runs into the wide room's new sides (brief 21 D)
   horizonY: 40, anchors: [{ y: 182, h: 108 }],
   fronts: [],
   start: { x: 70, y: 194 },            // in front of the cubicle: covers neither the monitor nor the CTO

@@ -9,7 +9,7 @@ import { SCRIPT } from '../script.js';
 import { CHAPTERS } from '../chapters/index.js';
 import { drawHero, placeHero, HERO_H, HERO_W } from '../engine/hero.js';
 import { planWalk, stepWalk } from '../engine/walk.js';
-import { colButton } from '../engine/ui.js';
+import { colButton, iconButton, setIcon } from '../engine/ui.js';
 import { drawIcon, applyCursor, MARKER_MS } from '../engine/cursor.js';
 import { hotspotAt, nearestFloorPoint, heroScaleAt, frontsOver } from '../engine/room.js';
 import { createWindows } from '../engine/window.js';
@@ -29,6 +29,8 @@ export { CHAPTERS };
 export const REVEAL_MS = 2000;               // a direct prompt's next picture wipes in, then its highlights pulse
 const RECOVER_HOLD_MS = 900;                 // after the wall display has recovered, a beat before its line
 const LOAD_WAIT_MS = 6000;                   // the card waits this long for the room's pictures, then plays without
+/** The states drawn over the room's wide picture (brief 21): the scene is the room's width; every other state is the 320 picture. */
+const WIDE_STATES = new Set(['card', 'room', 'decide', 'ending', 'pcard']);
 const CARDS_MANIFEST = 'assets/cards/cards.json';
 // The one string the script has no slot for: the stopwatch summary is Rick's tuning tool and comes out before the
 // booth build. Everything else the player reads is a script slot (ui.*, menu.soon, chN.old.close).
@@ -79,6 +81,27 @@ export function createChapterScreen(game) {
   let sceneEl = null, pcView = 'menu', wallFrame = null, wallLayout = null, wallWordsCache = null;
   let artApi = makeArt(null), toolT = 0, toolFrame = '', mark = null;     // the painters' art; how long the tool screen has been open; the old tool's mark
   let icons = [], back = null, onDown = null, onMove = null, onTapCount = null;
+  let wideEntry = null, wideImg = null;        // the room's wide picture (brief 21): its manifest entry (w, inset) and the loaded image
+
+  // ---- the wide room (brief 21): the 384 picture whose middle 320 columns are the plate; everything else is drawn `inset` to the right ----
+  const wideOk = () => !!(wideEntry && wideImg?.complete && wideImg.naturalWidth);
+  /** The scene's width in its own pixels for the state we are in: the room's when the wide picture is in, else 320. */
+  const sceneWFor = (s) => (WIDE_STATES.has(s) && wideOk() ? wideEntry.w : 320);
+  /** How far right of the scene's edge the plate's x = 0 is: the wide picture's inset in a room state, else 0. */
+  const inset = () => (WIDE_STATES.has(state) && wideOk() ? wideEntry.inset : 0);
+  /** The canvas takes the state's width (the stage refits); true when it changed, so whatever is drawn is drawn again. */
+  const fitScene = (ctx) => ctx.setScene(sceneWFor(state));
+  function loadWide() {
+    wideEntry = art?.manifest.wide?.[room.image] ?? null; wideImg = null;
+    if (!wideEntry) return Promise.resolve();
+    const dir = ch.manifest.slice(0, ch.manifest.lastIndexOf('/') + 1);
+    return new Promise((ok) => {
+      const im = new Image(), t = setTimeout(ok, LOAD_WAIT_MS);
+      im.onload = () => { clearTimeout(t); wideImg = im; ok(); };
+      im.onerror = () => { clearTimeout(t); ok(); };                  // no wide picture: the room is the plate, 320 wide, as before
+      im.src = dir + wideEntry.image;
+    });
+  }
 
   // ---- the wall display's state, shared by the room and the close-up ----
   const wall = (ctx) => ({ state: wallState(scen), t: wallT, tAll: wallAll, reduced: !!ctx.reducedMotion, nudges, text: wallWordsCache, cfg: ch.wall, art: artApi });
@@ -96,8 +119,10 @@ export function createChapterScreen(game) {
     return personaFrame({ t: talkT, talking: personaTalking, quiet: personaQuiet || state === 'decide', won, reduced: !!ctx.reducedMotion, loop: p.loop ?? 'speak', frames: p.frames, seed: ch.id });
   }
   function paintRoom(ctx) {
-    const g = ctx.ctx2d;
-    backdrop(g, room.image);
+    const g = ctx.ctx2d, ins = inset();
+    // the wide picture at 0, then everything in the plate's own pixels shifted right by its inset (brief 21 C)
+    if (wideOk()) g.drawImage(wideImg, 0, 0); else backdrop(g, room.image);
+    g.save(); g.translate(ins, 0);
     const frame = personaNow(ctx), patch = art?.manifest.patches?.[room.image];
     // the wall display, under the persona (brief 12: room 4's chat bars were painted over the SRE): whatever it
     // paints stays out of `persona.covers`, the rectangles where the plate's figure stands in front of the display.
@@ -120,6 +145,7 @@ export function createChapterScreen(game) {
       g.closePath(); g.clip(); g.drawImage(plate, 0, 0); g.restore();
     }
     if (marker) drawIcon(g, marker.icon, marker.x, marker.y);
+    g.restore();
   }
   /** The box of what is actually drawn for feet at (x, y) (brief 15 D): its scale, left edge, top, size and anchor, and the
    * build drawn (brief 19); without the sheet, the nominal box the rooms scale by. */
@@ -160,6 +186,7 @@ export function createChapterScreen(game) {
     g.drawImage(portrait, L.sx, L.sy, L.fullSw, L.sh, L.dx, L.dy, L.fullDw, L.dh);
   }
   function paint(ctx) {
+    fitScene(ctx);
     if (state === 'tool') paintTool(ctx, reveal ? Math.min(1, reveal.t / REVEAL_MS) : 1);
     else if (state === 'verdict') paintPortrait(ctx);
     else if (state === 'wall' || state === 'recover') paintWall(ctx);
@@ -176,8 +203,8 @@ export function createChapterScreen(game) {
     const t = live();
     const { spoken, text } = persona ? personaLine(say(key), persona.title) : { spoken: false, text: say(key) };
     if (spoken) {
-      const patch = art?.manifest.patches?.[room.image] ?? null;
-      const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(persona.where, patch, scale);
+      const p = art?.manifest.patches?.[room.image] ?? null, patch = p && { ...p, x: p.x + inset() };   // where the persona is on the scene
+      const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(persona.where, patch, scale, 10, gctx?.pxW ?? 320);
       personaTalking = true;
       await wins.say(text, { ...opts, where: className, maxWidth, portrait: { name: persona.name, seed: persona.seed, ...persona.portrait } });
       if (t === live()) personaTalking = false;
@@ -212,7 +239,8 @@ export function createChapterScreen(game) {
   // ---- the title card: who paged the hero tonight, in one line (the stats are on the persona's card) ----
   function showCard(ctx) {
     state = 'card'; run.phase('card');
-    const g = ctx.ctx2d; g.fillStyle = '#000'; g.fillRect(0, 0, 320, 200);
+    fitScene(ctx);
+    const g = ctx.ctx2d; g.fillStyle = '#000'; g.fillRect(0, 0, ctx.canvas.width, 200);
     ctx.overlay.innerHTML = `
       <div class="card more" id="class-card" role="dialog">
         <h2>${esc(say(ch.card.title))}</h2>
@@ -260,7 +288,7 @@ export function createChapterScreen(game) {
       };
       base.onerror = crop; base.src = pic.src;
     } else crop();
-    ctx.overlay.appendChild(dim);
+    (ctx.area ?? ctx.overlay).appendChild(dim);            // over the whole space, not only the scene box (brief 21): the card keeps its size on a letterboxed room
     paint(ctx);
     return new Promise((done) => {
       const close = () => {
@@ -304,18 +332,23 @@ export function createChapterScreen(game) {
     enterRoom(ctx, { first: true });
   }
 
-  // ---- the room ----
+  // ---- the room: Look, Use and Help are icons in the column (brief 21); the selected mode wears its _on picture ----
   function setIcons(ctx, on) {
     icons.forEach((b) => b.remove()); icons = [];
     if (!on) return;
-    const mk = (id, label, fn) => { const b = colButton({ id, long: label, onClick: fn }); ctx.colR.appendChild(b); icons.push(b); return b; };
-    mk('btn-look', say('ui.look'), () => { if (state === 'room' && !busy) { mode = mode === 'look' ? 'use' : 'look'; markMode(); } });
-    mk('btn-use', say('ui.use'), () => { if (state === 'room' && !busy) { mode = 'use'; markMode(); } });
-    mk('btn-help', say('ui.help'), () => { if (state === 'room' && !busy && !wins.open) line('help.window'); });
+    const mk = (id, label, icon, fn) => { const b = iconButton({ id, label, icon, onClick: fn }); ctx.colR.appendChild(b); icons.push(b); return b; };
+    mk('btn-look', say('ui.look'), 'look', () => { if (state === 'room' && !busy) { mode = mode === 'look' ? 'use' : 'look'; markMode(); } });
+    mk('btn-use', say('ui.use'), 'use', () => { if (state === 'room' && !busy) { mode = 'use'; markMode(); } });
+    mk('btn-help', say('ui.help'), 'help', () => { if (state === 'room' && !busy && !wins.open) line('help.window'); });
     markMode();
   }
   function markMode() {
-    for (const b of icons) if (b.id !== 'btn-help') b.setAttribute('aria-pressed', String(b.id === `btn-${mode}`));
+    for (const b of icons) {
+      if (b.id === 'btn-help') continue;
+      const name = b.id.slice('btn-'.length), on = b.id === `btn-${mode}`;
+      b.setAttribute('aria-pressed', String(on));
+      setIcon(b, on ? `${name}_on` : name);
+    }
   }
 
   async function enterRoom(ctx, { first = false, at = null } = {}) {
@@ -353,9 +386,10 @@ export function createChapterScreen(game) {
     else line(spot.look);                                     // nothing to do with it: say what it is
   }
 
+  /** A pointer event in the plate's own pixels: the scene's width is the canvas's (320, or the room's 384), and in a room x counts from the plate's edge, `inset` in. */
   function logical(ctx, e) {
-    const r = ctx.canvas.getBoundingClientRect();
-    return [Math.floor((e.clientX - r.left) / (r.width / 320)), Math.floor((e.clientY - r.top) / (r.height / 200))];
+    const r = ctx.canvas.getBoundingClientRect(), W = ctx.canvas.width;
+    return [Math.floor((e.clientX - r.left) / (r.width / W)) - inset(), Math.floor((e.clientY - r.top) / (r.height / 200))];
   }
 
   function roomTap(ctx, e) {
@@ -714,12 +748,13 @@ export function createChapterScreen(game) {
       mode = 'use'; busy = false; tools = {}; introShown = new Set(); toolName = null; toolFrom = null; toolEl = null; reveal = null; portrait = null; portraitCentre = null; card = null;
       scen = createScenario(); wallT = 0; wallAll = 0; nudges = []; talkT = 0; personaQuiet = false; personaTalking = false; won = false; lastDraw = ''; sceneEl = null; wallFrame = null;
       wallWordsCache = wallWords(ch.wall.text);
-      art = null; hcArt = null; recovering = null;
+      art = null; hcArt = null; recovering = null; wideEntry = null; wideImg = null;
       gctx = ctx; loadPersona();
-      // the room's and the Honeycomb screen's pictures load while the card is read; either may fail and play on
+      // the room's and the Honeycomb screen's pictures load while the card is read; either may fail and play on. The room's
+      // wide picture (brief 21) follows its manifest, which names it.
       const want = (url, set) => loadManifest(url, { timeout: LOAD_WAIT_MS }).then(set, () => {});
       artApi = makeArt(null); toolT = 0; toolFrame = ''; loadMark();
-      loading = Promise.all([want(ch.manifest, (a) => { art = a; artApi = makeArt(a); }), want(ch.tools.hc.screens, (a) => { hcArt = a; })]);
+      loading = Promise.all([want(ch.manifest, (a) => { art = a; artApi = makeArt(a); }).then(loadWide), want(ch.tools.hc.screens, (a) => { hcArt = a; })]);
       run = createRunlog({ chapter: ch.id });
       for (const [reason, on] of Object.entries(ctx.holds || {})) if (on) run.hold(reason, true);
       ctx.runlog = run;
@@ -762,6 +797,9 @@ export function createChapterScreen(game) {
         get verdictLayout() { return state === 'verdict' ? verdictLayout() : null; },
         get toolT() { return toolT; },
         get mark() { return mark ? { src: mark.src, failed: mark.failed } : null; },
+        /** The wide room (brief 21): how far right of the scene's edge the plate's x = 0 is drawn now (0 outside a room state), and the
+         * room's width in its own pixels when its wide picture is in. */
+        get inset() { return inset(); }, get roomW() { return wideOk() ? wideEntry.w : 320; }, get wide() { return wideOk(); },
         hotspot(id) { return room.hotspots.find((h) => h.id === id); },
       });
     },

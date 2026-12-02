@@ -26,16 +26,16 @@ const spot = (n) => CHAPTERS[n].room.hotspots.find((h) => h.use?.action === 'per
 /** The open window against the scene, in CSS px: its outline box, its line count, the portrait and the words column, his head. */
 const measure = (page) => page.evaluate(() => {
   const el = document.querySelector('.msg'), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect();
-  const cs = getComputedStyle(el), ow = parseFloat(cs.outlineWidth) || 0, k = sc.width / 320, hb = window.__oq.chapter.heroBox;
+  const cs = getComputedStyle(el), ow = parseFloat(cs.outlineWidth) || 0, k = sc.width / window.__oq.sceneW, hb = window.__oq.chapter.heroBox, inset = window.__oq.chapter.inset;   // CSS px per room px; the plate sits `inset` in (brief 21)
   const P = el.querySelector('.msg-portrait').getBoundingClientRect(), T = el.querySelector('.msg-text').getBoundingClientRect();
   return {
-    k, lines: window.__oq.chapter.window.lines, page: window.__oq.chapter.window.page, pages: window.__oq.chapter.window.pages,
+    k, inset, msgScale: window.__oq.fit.msgScale, lines: window.__oq.chapter.window.lines, page: window.__oq.chapter.window.page, pages: window.__oq.chapter.window.pages,
     shown: el.querySelectorAll('.msg-line').length, line: parseFloat(getComputedStyle(el.querySelector('.msg-body')).lineHeight),
     box: { left: r.left - sc.left - ow, right: r.right - sc.left + ow, top: r.top - sc.top - ow, bottom: r.bottom - sc.top + ow },
     portrait: { w: P.width, h: P.height }, words: T.height,
     nameLines: Math.round(el.querySelector('.msg-name').getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.msg-name')).lineHeight)),
     namePx: parseFloat(getComputedStyle(el.querySelector('.msg-name')).fontSize),
-    head: hb.y * k, hero: { left: hb.x * k, right: (hb.x + hb.w) * k },
+    head: hb.y * k, hero: { left: (hb.x + inset) * k, right: (hb.x + inset + hb.w) * k },
   };
 });
 
@@ -52,14 +52,15 @@ for (const n of NS) {
       assert.equal(m.lines, TALK_LINES, at);
       assert.ok(m.box.bottom <= m.head - HEAD_CLEAR + 0.5, `${at}: covers his head`);
       // clear of the persona's patch
-      const p = { left: patch.x * m.k, right: (patch.x + patch.w) * m.k, top: patch.y * m.k, bottom: (patch.y + patch.h) * m.k };
+      const p = { left: (patch.x + m.inset) * m.k, right: (patch.x + m.inset + patch.w) * m.k, top: patch.y * m.k, bottom: (patch.y + patch.h) * m.k };
       const hits = m.box.right > p.left + 0.5 && m.box.left < p.right - 0.5 && m.box.bottom > p.top + 0.5 && m.box.top < p.bottom - 0.5;
       assert.ok(!hits, `${at}: the window ${JSON.stringify(m.box)} is over the persona's patch ${JSON.stringify(p)}`);
       // the portrait: square, as tall as the name and the lines (to the whole pixel below)
       assert.ok(Math.abs(m.portrait.w - m.portrait.h) < 0.5, `${at}: portrait ${m.portrait.w}×${m.portrait.h}`);
       assert.ok(m.portrait.h <= m.words + 0.5 && m.portrait.h > m.words - 1, `${at}: portrait ${m.portrait.h} vs name and lines ${m.words}`);
-      // the name is one line at 18 px, the size the longest name needs in the narrowest window
-      assert.ok(m.nameLines === 1 && m.namePx === 18, `${at}: the name takes ${m.nameLines} lines at ${m.namePx} px`);
+      // the name is one line at 18 px, the size the longest name needs in the narrowest window; over a wide room smaller than the 320 scene
+      // was, the window and its name shrink with the room, never under 16 px (brief 21)
+      assert.ok(m.nameLines === 1 && Math.abs(m.namePx - 18 * m.msgScale) < 0.1 && m.namePx >= 16, `${at}: the name takes ${m.nameLines} lines at ${m.namePx} px (scale ${m.msgScale})`);
       (SIZES[`${w}x${h}`] ??= []).push({ n, portrait: Math.round(m.portrait.h), name: m.namePx });
       // every page holds that many lines, the last up to that many: the words are all there, paged by the window
       const id = (await ch(page)).window.id, same = async () => (await ch(page)).window?.id === id;

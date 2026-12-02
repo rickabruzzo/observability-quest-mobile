@@ -150,7 +150,8 @@ test('in room 1 the hero drawn is the build chosen: window.__oq.chapter.heroBox.
   const box = await page.evaluate(() => window.__oq.chapter.heroBox);
   assert.equal(box.build, 2, JSON.stringify(box));
   assert.equal(box.body, bodyFor('idle'));
-  const share = (fig) => page.evaluate(([f, x, y]) => {
+  const share = (fig) => page.evaluate(([f, x0, y]) => {
+    const x = x0 + window.__oq.chapter.inset;                                          // the plate sits inset in the wide room (brief 21)
     const g = document.querySelector('#scene').getContext('2d'), d = g.getImageData(x, y, f.w, f.h).data;
     let n = 0, all = 0;
     for (let i = 0; i < f.data.length; i += 4) { if (!f.data[i + 3]) continue; all++; if (d[i] === f.data[i] && d[i + 1] === f.data[i + 1] && d[i + 2] === f.data[i + 2]) n++; }

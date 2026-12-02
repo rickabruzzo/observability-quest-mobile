@@ -107,7 +107,7 @@ test('Sheet button returns to the creator with the same hero', async () => {
 });
 
 // ---- Sierra's cursor, for mouse and for thumbs ----
-const at = async (page, lx, ly) => { const b = await page.locator('#scene').boundingBox(); return { x: b.x + (lx + 0.5) * (b.width / 320), y: b.y + (ly + 0.5) * (b.height / 200) }; };
+const at = async (page, lx, ly) => { const b = await page.locator('#scene').boundingBox(), W = await page.evaluate(() => window.__oq.sceneW); return { x: b.x + (lx + 0.5) * (b.width / W), y: b.y + (ly + 0.5) * (b.height / 200) }; };
 
 test('with a mouse: a walking figure over the floor, a hand over something usable', async () => {
   const { ctx, page } = await openPreview({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false });

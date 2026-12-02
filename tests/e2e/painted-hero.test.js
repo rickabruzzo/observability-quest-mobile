@@ -11,7 +11,7 @@ import { setHeroSheet, composeFigure, scaleFigure, HERO_W } from '../../js/engin
 import { DEFAULT_HERO } from '../../js/engine/hero-parts.js';
 import { WALKS } from '../../js/engine/walk.js';
 import { heroScaleAt } from '../../js/engine/room.js';
-import { openGame, ch, dismiss, tapSpot, inState, winOpen } from './_play.js';
+import { openGame, ch, dismiss, tapSpot, inState, winOpen, tapRoom } from './_play.js';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -26,9 +26,10 @@ const region = (page, r) => page.evaluate((q) => [...document.querySelector('#sc
 const heroBox = (page) => page.evaluate(() => window.__oq.chapter.heroBox);
 const into = async (n, page) => { await page.click('#class-card'); assert.equal(await dismiss(page), SCRIPT[CHAPTERS[n].enter]); };
 const settle = async (page) => { await page.waitForFunction(() => window.__oq.chapter.walking === false && window.__oq.chapter.pose === 'idle', null, { timeout: 9000 }); await page.waitForTimeout(700); };   // past the tap marker
-async function floorTap(page, x, y) { const sc = await page.locator('#scene').boundingBox(); await page.mouse.click(sc.x + (x / 320) * sc.width, sc.y + (y / 200) * sc.height); }
-/** The scene's pixels inside the hero's drawn box, and the box. */
-async function heroPixels(page) { const b = await heroBox(page); return { b, px: await region(page, { x: b.x, y: b.y, w: b.w, h: b.h }) }; }
+const floorTap = (page, x, y) => tapRoom(page, x, y);
+const insetOf = (page) => page.evaluate(() => window.__oq.chapter.inset);
+/** The scene's pixels inside the hero's drawn box, and the box (in the plate's pixels; on the canvas it sits `ins` to the right: brief 21). */
+async function heroPixels(page) { const b = await heroBox(page), ins = await insetOf(page); return { b, ins, px: await region(page, { x: b.x + ins, y: b.y, w: b.w, h: b.h }) }; }
 /** Whether the scene shows a figure's pixels at (x, y): the share of its opaque pixels found there. */
 const matches = (page, fig, x, y) => page.evaluate(([f, x, y]) => {
   const g = document.querySelector('#scene').getContext('2d'), d = g.getImageData(x, y, f.w, f.h).data;
@@ -179,12 +180,12 @@ test('a room: walking right shows the four side frames in order and he ends faci
   await settle(page);
   assert.deepEqual(await page.evaluate(() => [window.__oq.chapter.view, window.__oq.chapter.pose]), ['front', 'idle'], 'he ends facing us');
   // the drawn box: its bottom on his floor row, its pixels where heroBox says, nothing of him outside it
-  const { b, px } = await heroPixels(page), pos = await ch(page);
+  const { b, ins } = await heroPixels(page), pos = await ch(page);
   assert.equal(b.y + b.h, pos.y, 'his last row is the row above his floor row');
   assert.equal(b.x + b.ax, pos.x, 'the anchor\'s column is on his x');
   const fig = scaleFigure(composeFigure(DEFAULT_HERO, 'front'), heroScaleAt(CHAPTERS[2].room, pos.y));
   assert.deepEqual([b.w, b.h], [fig.w, fig.h]);
-  assert.ok(await matches(page, fig, b.x, b.y) > 0.97, 'the box holds the painted figure at this scale');
+  assert.ok(await matches(page, fig, b.x + ins, b.y) > 0.97, 'the box holds the painted figure at this scale');
   // walking right: the same bodies, not mirrored
   await floorTap(page, start.x, y);
   await page.waitForFunction(() => window.__oq.chapter.walking === true);
@@ -203,9 +204,9 @@ test('the mark is on his chest when he faces us, and the same pixels after a wal
   await floorTap(page, spotX, y); await settle(page);
   const a = await heroPixels(page), at = await ch(page);
   const fig = scaleFigure(composeFigure(DEFAULT_HERO, 'front'), heroScaleAt(CHAPTERS[1].room, at.y));
-  assert.ok(await matches(page, fig, a.b.x, a.b.y) > 0.97, 'the painted front figure, with its mark');
+  assert.ok(await matches(page, fig, a.b.x + a.ins, a.b.y) > 0.97, 'the painted front figure, with its mark');
   const mark = MANIFEST.mark, full = composeFigure(DEFAULT_HERO, 'front'), blue = [2, 152, 236];
-  const hasBlue = await page.evaluate(([b, m]) => { const g = document.querySelector('#scene').getContext('2d'), d = g.getImageData(b.x, b.y, b.w, b.h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === m[0] && d[i + 1] === m[1] && d[i + 2] === m[2]) n++; return n; }, [a.b, blue]);
+  const hasBlue = await page.evaluate(([b, m]) => { const g = document.querySelector('#scene').getContext('2d'), d = g.getImageData(b.x, b.y, b.w, b.h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === m[0] && d[i + 1] === m[1] && d[i + 2] === m[2]) n++; return n; }, [{ ...a.b, x: a.b.x + a.ins }, blue]);
   assert.ok(hasBlue >= 4, `the mark's blue is on his chest (${hasBlue} px)`);
   assert.ok(full.ax + mark.dx > 0 && full.ay + mark.dy > 0);
   await floorTap(page, spotX - 40, y); await settle(page);

@@ -1,6 +1,7 @@
 // Observability Quest v2 — shell: stage fitting, rotate gate, screen state machine, frame loop.
 
-import { fitStage, applyStage, isPortrait } from './engine/stage.js';
+import { fitStage, applyStage, isPortrait, SCENE_W } from './engine/stage.js';
+import { setIcon } from './engine/ui.js';
 import { createSound } from './engine/sound.js';
 import { shouldGoFullscreen, detectFullscreen, goFullscreen } from './engine/fullscreen.js';
 import { createTitleScreen } from './screens/title.js';
@@ -28,8 +29,17 @@ ctx2d.imageSmoothingEnabled = false;
 const ctx = {
   canvas, ctx2d,
   overlay: document.getElementById('overlay'),
-  colL: document.getElementById('col-l'),
-  colR: document.getElementById('col-r'),
+  area: document.getElementById('area'),                   // the space the scene is centred in (brief 21): a modal over the whole of it goes here
+  colR: document.getElementById('col-r'),                 // the one thumb column (brief 21); every screen's buttons go here
+  /** The picture's width in its own pixels: 320, or a room's 384 (brief 21). The canvas is that wide; the stage fits it. */
+  get pxW() { return canvas.width; },
+  /** Makes the scene `pxW` pixels wide (clearing the canvas) and refits the stage. True when it changed. */
+  setScene(pxW) {
+    if (canvas.width === pxW) return false;
+    canvas.width = pxW; ctx2d.imageSmoothingEnabled = false;
+    resize();
+    return true;
+  },
   hero: null,
   heroLoading: loadHero(),     // the painted hero's sheet and manifest (brief 15): started at boot, awaited by the creator; a failure draws no hero
   get heroReady() { return heroReady(); },
@@ -80,6 +90,7 @@ function go(name) {
   if (!next) throw new Error(`unknown screen ${name}`);
   const initial = currentName === 'LOADING';
   current?.exit?.(ctx);
+  ctx.setScene(SCENE_W);                   // every screen starts on the 320 picture; a room widens its own (brief 21)
   current = next; currentName = name;
   if (!initial) { lastGo = now; transitions++; }   // the boot transition neither arms the guard nor counts
   document.body.dataset.screen = name;
@@ -89,7 +100,7 @@ function go(name) {
 
 function resize() {
   const vw = window.innerWidth, vh = window.innerHeight;
-  ctx.fit = fitStage(vw, vh);
+  ctx.fit = fitStage(vw, vh, { pxW: canvas.width });
   applyStage(document.documentElement, ctx.fit);
   document.body.dataset.cols = ctx.fit.colW < 96 ? 'narrow' : 'wide';
   paused = isPortrait(vw, vh) && vw <= 700;
@@ -116,13 +127,14 @@ function showStats() {
   document.getElementById('sb-title').textContent = `Observability Quest · sound: ${state} · ${session ?? 'no session API'} · ${sampleRate ?? 'no context'}`;
 }
 
-/** The Sound button in the shell: the ring switch no longer silences the game, so the player needs a way to. */
+/** The Sound button in the shell: the ring switch no longer silences the game, so the player needs a way to. The speaker
+ * with its sound waves, or without them (brief 21). */
 const soundBtn = document.getElementById('btn-sound');
 function showSound() {
   const on = !ctx.sound.muted;
   soundBtn.setAttribute('aria-pressed', String(on));
   soundBtn.setAttribute('aria-label', `Sound ${on ? 'on' : 'off'}`);
-  soundBtn.querySelector('.state').textContent = on ? 'on' : 'off';
+  setIcon(soundBtn, on ? 'sound_on' : 'sound_off');
 }
 soundBtn.addEventListener('click', () => { ctx.sound.setMuted(!ctx.sound.muted); showSound(); });
 showSound();
@@ -158,6 +170,8 @@ window.__oq = {
   get claimed() { return ctx.claimed; },
   get heroReady() { return heroReady(); },
   get fit() { return ctx.fit; },
+  /** The scene's width in its own pixels (320, or a room's 384): what the browser tests divide CSS px by. */
+  get sceneW() { return canvas.width; },
   get paused() { return paused; },
   get transitions() { return transitions; },
   get run() { return ctx.runlog?.snapshot() ?? null; },

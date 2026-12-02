@@ -28,12 +28,13 @@ button { font: inherit; }
 #statusbar { position: fixed; left: 0; top: 0; width: 100%; height: var(--status-h); background: var(--bar); color: #000; font-size: 20px; line-height: var(--status-h); display: flex; justify-content: space-between; gap: 8px; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); white-space: nowrap; overflow: hidden; }
 body[data-stats="1"] #sb-title { font-size: 16px; }     /* ?stats=1: the sound readout is long; 16 px is the floor for read text */
 
-/* ---- stage: [thumb column] [scene] [thumb column] ---- */
-#stage { position: fixed; left: 0; top: var(--status-h); width: 100%; height: calc(100% - var(--status-h)); display: grid; grid-template-columns: var(--col-w) var(--scene-w) 1fr; }
-.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding-bottom: 18px; }
-#col-l { padding-left: env(safe-area-inset-left, 0px); }
+/* ---- stage (brief 21): [the scene, centred in the space] [one thumb column, on the right] ---- */
+#stage { position: fixed; left: 0; top: var(--status-h); width: 100%; height: calc(100% - var(--status-h)); display: grid; grid-template-columns: 1fr var(--col-w); }
+#area { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--black); }
+/* the column: the verbs' icons at the top, then whatever words a screen adds, Sound alone at the foot */
+.col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0 18px; min-width: 0; }
 #col-r { padding-right: env(safe-area-inset-right, 0px); }
-#scene-box { position: relative; width: var(--scene-w); height: var(--scene-h); background: var(--black); overflow: hidden; }
+#scene-box { position: relative; width: var(--scene-w); height: var(--scene-h); background: var(--black); overflow: hidden; flex: none; }
 #scene { display: block; width: var(--scene-w); height: var(--scene-h); image-rendering: pixelated; image-rendering: crisp-edges; }
 #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #overlay:empty { pointer-events: none; }
@@ -47,12 +48,13 @@ body[data-cols="narrow"] .btn-sierra .long, body:not([data-cols="narrow"]) .btn-
 .btn-sierra:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #555; }
 .btn-sierra.go { font-weight: bold; }
 .btn-sierra[disabled] { opacity: 0.5; cursor: default; }
-/* the Sound button lives at the top of the left column on every screen (the ring switch no longer silences the game) */
-#btn-sound { margin-bottom: auto; margin-top: 12px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-#btn-sound .state { font-family: var(--font-text); font-size: 18px; line-height: 1; }
-#btn-sound[aria-pressed="true"] { color: #111; border-color: #111; }
-#btn-sound[aria-pressed="false"] .state { color: var(--sheet-red); }
-body[data-cols="narrow"] #btn-sound .state { font-size: 16px; }
+/* ---- icon buttons (brief 21): Art Claude's 24 px pictures at 2×, on the black, no box; a 56 px target ---- */
+.btn-icon { width: 56px; height: 56px; flex: none; margin: 0; padding: 4px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.btn-icon img { display: block; width: 48px; height: 48px; image-rendering: pixelated; }
+.btn-icon:active img { transform: translate(1px, 1px); }
+.btn-icon + .btn-icon { margin-top: 4px; }          /* Look, Use, Help: a 72 px pitch, as the mock */
+/* the Sound button (the ring switch no longer silences the game) sits alone at the foot of the column on every screen */
+#btn-sound { order: 99; margin-top: auto; }
 
 /* ---- rotate gate (portrait phones only; the form screens are exempt) ---- */
 #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: var(--black); color: var(--body); flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; font-size: 24px; }
@@ -127,15 +129,16 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 .intro-title.dim { opacity: 0.16; }
 
 /* ---- SCI message windows (js/engine/window.js): white, black border, hard shadow, VT323 24px ---- */
-.msg { position: absolute; left: 50%; width: calc(100% - 32px); top: 50%; transform: translate(-50%, -50%); z-index: 4; background: var(--sheet-white); color: #111; border: 3px solid #000; outline: 2px solid var(--sheet-white); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.85); padding: 8px 14px 10px; font-family: var(--font-text); font-size: 24px; line-height: 1.1; cursor: pointer; }
+/* --msg-scale (brief 21): over a wide room smaller than the 320 scene was (667×375), the windows shrink with it, to the name's 16 px floor */
+.msg { position: absolute; left: 50%; width: calc(100% - 32px); top: 50%; transform: translate(-50%, -50%); z-index: 4; background: var(--sheet-white); color: #111; border: 3px solid #000; outline: 2px solid var(--sheet-white); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.85); padding: calc(8px * var(--msg-scale, 1)) 14px calc(10px * var(--msg-scale, 1)); font-family: var(--font-text); font-size: calc(24px * var(--msg-scale, 1)); line-height: 1.1; cursor: pointer; }
 .msg.bottom { top: auto; bottom: 10px; transform: translateX(-50%); }
 /* the conversation window: the persona's portrait on the left, their name above the words, parked at the top on
    the side away from them (brief 10) */
-.msg.top-left { left: 10px; top: 6px; transform: none; }
-.msg.top-right { left: auto; right: 10px; top: 6px; transform: none; }
+.msg.top-left { left: 10px; top: calc(6px * var(--msg-scale, 1)); transform: none; }
+.msg.top-right { left: auto; right: 10px; top: calc(6px * var(--msg-scale, 1)); transform: none; }
 /* the verdict's window: on the right of the narrator's portrait, vertically centred (brief 12) */
 .msg.right { left: auto; right: 8px; top: 50%; transform: translateY(-50%); }
-.msg.named .msg-name { font-size: 20px; line-height: 1; color: var(--sheet-blue); margin-bottom: 2px; letter-spacing: 1px; }
+.msg.named .msg-name { font-size: calc(20px * var(--msg-scale, 1)); line-height: 1; color: var(--sheet-blue); margin-bottom: 2px; letter-spacing: 1px; }
 .msg.talk { display: flex; align-items: flex-start; column-gap: 10px; }
 /* every persona's window is one size (brief 18 review): two lines, the name at 18 px (what the longest name needs in
    the narrowest window), the portrait as tall as the name and the lines (js/engine/window.js sets it) */
@@ -143,7 +146,7 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 .msg.talk .msg-portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 .msg.talk .msg-text { flex: 1; min-width: 0; }
 /* a name too long for the narrow window (room 3's is beside the persona) wraps at a space instead of running out of it */
-.msg.talk .msg-name { font-size: 18px; line-height: 1; color: var(--sheet-blue); margin-bottom: 2px; letter-spacing: 1px; }
+.msg.talk .msg-name { font-size: calc(18px * var(--msg-scale, 1)); line-height: 1; color: var(--sheet-blue); margin-bottom: 2px; letter-spacing: 1px; }
 .msg.talk .msg-body { min-height: 4.4em; }
 .msg-line { min-height: 1.1em; white-space: pre; overflow: hidden; }
 .msg.more::after, .card.more::after { content: ''; position: absolute; right: 8px; bottom: 6px; border: 6px solid transparent; border-top: 8px solid #111; border-bottom: 0; animation: oq-blink 1s steps(2, start) infinite; }
@@ -157,9 +160,8 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 .card .stat b { color: var(--sheet-red); font-weight: normal; }
 .card p { margin: 8px 0 0; font-size: 20px; }
 
-/* ---- icon bar (right thumb column): Look / Use / Help ---- */
+/* ---- the verbs (right column): Look / Use / Help are icon buttons; the selected one shows its _on picture (js/screens/chapter.js) ---- */
 .btn-sierra[aria-pressed="true"] { color: var(--sheet-red); border-color: var(--sheet-red); }
-.col #btn-look, .col #btn-use, .col #btn-help { min-height: 44px; }
 
 /* ---- tool screens: title bar, picture on the canvas's left half, prompts on the right ---- */
 .tool { position: absolute; inset: 0; }
@@ -280,9 +282,11 @@ html[data-swipe="1"] body { min-height: calc(100vh + 80px); }
 /* the persona's options: up to three prompts low over the cube, clear of the hero and the CTO */
 .decide-prompts { position: absolute; left: 3%; bottom: 10px; display: flex; flex-direction: column; gap: 6px; width: 44%; pointer-events: auto; }   /* over the cube: the hero and the CTO stay in view */
 
-/* ---- the persona card (brief 07): our own trading-card frame, 5:7, 94% of the scene's height, over the dimmed room.
-   Sizes are for a 667×375 phone (scene 347 tall) and scale with the scene through --k. ---- */
-.pcard-dim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.55); cursor: pointer; --k: calc(var(--scene-h) / 346px); }   /* 346: the scene on a 667×375 phone */
+/* ---- the persona card (brief 07): our own trading-card frame, 5:7, 94% of the stage's height, over the dimmed room.
+   Sizes are for a 667×375 phone (scene 347 tall) and scale with the space through --k. Since brief 21 the card lies over the
+   whole space the scene is centred in (#area), not the scene box: on a 667×375 phone the wide room is letterboxed to 309 px
+   and a card sized by it would set its type under 14 px. ---- */
+.pcard-dim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.55); cursor: pointer; --k: calc(var(--area-h, var(--scene-h)) / 346px); }   /* 346: the scene on a 667×375 phone before brief 21 */
 .pcard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 94%; aspect-ratio: 5 / 7;
          box-sizing: border-box; padding: calc(6px * var(--k)); background: #2A3346; border: 3px solid #0E1220;
          box-shadow: 0 0 0 2px #C9A227, 4px 5px 0 #000; font-family: var(--font-text); color: #1A1C22;

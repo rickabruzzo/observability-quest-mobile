@@ -113,7 +113,7 @@ export function createWindows(ctx, { onShow } = {}) {
       const nameAt = (px) => Math.ceil(measureFn(px)(shownName) + (parseFloat(getComputedStyle(nameEl).letterSpacing) || 0) * shownName.length);
       const fitName = (width) => {
         let px = namePx;
-        while (px > NAME_MIN_PX && nameAt(px) > width) px--;
+        while (px > NAME_MIN_PX && nameAt(px) > width) px = Math.max(NAME_MIN_PX, px - 1);   // never under the floor (the type may start a fraction above it: brief 21)
         nameEl.style.fontSize = px === namePx ? '' : `${px}px`;
         nameW = nameAt(px);
       };
