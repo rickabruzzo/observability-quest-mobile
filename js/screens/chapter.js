@@ -205,8 +205,8 @@ export function createChapterScreen(game) {
     const t = live();
     const { spoken, text } = persona ? personaLine(say(key), persona.title) : { spoken: false, text: say(key) };
     if (!spoken && ROOM_BEHIND.includes(state) && !opts?.where) {
-      const patch = art?.manifest.patches?.[room.image] ?? null;
-      const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(ch.persona?.where ?? 'top-left', patch, scale);
+      const p = art?.manifest.patches?.[room.image] ?? null, patch = p && { ...p, x: p.x + inset() };   // where the persona is on the scene
+      const scale = gctx?.fit?.scale ?? 1, { className, maxWidth } = talkWindow(ch.persona?.where ?? 'top-left', patch, scale, 10, gctx?.pxW ?? 320);
       await wins.say(text, { ...opts, where: className, maxWidth: Math.min(maxWidth, Math.floor(NARRATE_W * scale)), maxLines: NARRATE_LINES, clearAbove: heroBox().y * scale, minLines: 2 });
       return t === live();
     }
