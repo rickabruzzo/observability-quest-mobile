@@ -11,7 +11,7 @@ export const ROOM = {
   // the floor (brief 11): between the standing desk (to x 100) and the laptop desk (from x 215), from y 135 to the
   // front, less the guitar stand (x 188–208, base y 158), plus the strip across the front below y 186; 119 px with
   // his feet on y 180 (the standing desk's top at his waist), horizon y 40
-  floor: [[101, 135], [187, 135], [187, 160], [214, 160], [214, 186], [319, 186], [319, 199], [0, 199], [0, 186], [101, 186]],
+  floor: [[101, 135], [187, 135], [187, 160], [214, 160], [214, 186], [351, 186], [351, 199], [-32, 199], [-32, 186], [101, 186]],   // the front strip runs into the wide room's new sides (brief 21 D)
   horizonY: 40, anchors: [{ y: 180, h: 119 }],
   fronts: [],
   start: { x: 246, y: 196 },           // in front of the laptop desk: covers neither the TV nor the developer

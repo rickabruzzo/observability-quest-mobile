@@ -8,7 +8,7 @@
 // words. Which lines get one, and whose portrait, is the chapter's business (js/engine/conversation.js).
 
 import { paginate, createMessage, stepMessage, tapMessage, visibleLines, linesFor, hugWidth, MAX_LINE_PX } from './message.js';
-import { PORTRAIT_CROP, portraitFrame, TALK_LINES } from './conversation.js';
+import { PORTRAIT_CROP, portraitFrame, TALK_LINES, HEAD_CLEAR } from './conversation.js';
 import { sprite } from '../anim/sprites.js';
 
 const FONT_PX = 24;
@@ -81,9 +81,11 @@ export function createWindows(ctx, { onShow } = {}) {
     /**
      * Opens a window (closing any open one) and resolves when the player dismisses it.
      * `portrait` ({ name, still, frames: { talk1, talk2, blink }, seed }) makes it a conversation window;
-     * `maxWidth` (CSS px) keeps it off something in the scene.
+     * `maxWidth` (CSS px) keeps it off something in the scene. `clearAbove` (CSS px from the top of the layer) is a row
+     * the window must end above, its outline included, with HEAD_CLEAR to spare: it takes a line fewer, down to
+     * `minLines`, until it does (the room's narration and the hero's head, 2026-12-01).
      */
-    say(text, { where = 'center', className = '', portrait = null, maxWidth = null, name = null, maxLines = null } = {}) {
+    say(text, { where = 'center', className = '', portrait = null, maxWidth = null, name = null, maxLines = null, clearAbove = null, minLines = 1 } = {}) {
       if (el) close();
       serial++;
       onShow?.(text);
@@ -113,7 +115,7 @@ export function createWindows(ctx, { onShow } = {}) {
       const nameAt = (px) => Math.ceil(measureFn(px)(shownName) + (parseFloat(getComputedStyle(nameEl).letterSpacing) || 0) * shownName.length);
       const fitName = (width) => {
         let px = namePx;
-        while (px > NAME_MIN_PX && nameAt(px) > width) px--;
+        while (px > NAME_MIN_PX && nameAt(px) > width) px = Math.max(NAME_MIN_PX, px - 1);   // never under the floor (the type may start a fraction above it: brief 21)
         nameEl.style.fontSize = px === namePx ? '' : `${px}px`;
         nameW = nameAt(px);
       };
@@ -135,8 +137,14 @@ export function createWindows(ctx, { onShow } = {}) {
         const column = Math.min(Math.max(hugWidth(pages, measureFn()), nameW), width);
         el.style.width = `${column + 2 + pad + chrome + side}px`;            // and no wider than its longest line
       };
-      const lines = maxLines ?? (portrait ? TALK_LINES : linesFor(ctx.fit?.sceneH ?? 370));
+      let lines = maxLines ?? (portrait ? TALK_LINES : linesFor(ctx.fit?.sceneH ?? 370));
       fitTo(lines);
+      if (clearAbove != null) {
+        // its bottom once a full page has typed in (the body grows as the words appear, so it is empty now)
+        const top = (layer || ctx.overlay).getBoundingClientRect().top, ow = parseFloat(cs.outlineWidth) || 0, body = el.querySelector('.msg-body');
+        const bottom = () => el.getBoundingClientRect().bottom - body.getBoundingClientRect().height + Math.max(body.getBoundingClientRect().height, lines * lineHeight(body));
+        while (lines > minLines && bottom() + ow - top > clearAbove - HEAD_CLEAR) fitTo(--lines);
+      }
       el.dataset.lines = String(lines);
       msg = createMessage(pages, { instant: ctx.reducedMotion });
       el.dataset.text = text;

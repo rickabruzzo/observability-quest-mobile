@@ -10,7 +10,7 @@ import { SCRIPT } from '../../js/script.js';
 import { CHAPTERS } from '../../js/chapters/index.js';
 import { THEORIES } from '../../js/chapters/ch2-wall.js';
 import { PHONE } from '../../js/chapters/ch4.js';
-import { openGame, ch, dismiss, tapSpot, inState, pcPick, toolOpen, prompt, promptsShown, winOpen } from './_play.js';
+import { openGame, ch, dismiss, tapSpot, inState, pcPick, toolOpen, prompt, promptsShown, winOpen, tapRoom } from './_play.js';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -34,11 +34,12 @@ async function deployToRecover(n, page) {
   await pcPick(page, 'deploy'); assert.equal(await dismiss(page), SCRIPT[CHAPTERS[n].pc.deploy.line]);
   await page.waitForFunction(() => window.__oq.chapter.state === 'recover', null, { timeout: 9000 });
 }
-const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3).join(','), [x, y]);
-const region = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x, q.y, q.w, q.h).data].join(','), r);
+// pixels are read in the plate's own coordinates: in a room the plate sits `inset` in on the wide canvas (brief 21), 0 in a close-up
+const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x + (window.__oq.chapter?.inset ?? 0), y, 1, 1).data].slice(0, 3).join(','), [x, y]);
+const region = (page, r) => page.evaluate((q) => [...document.querySelector('#scene').getContext('2d').getImageData(q.x + (window.__oq.chapter?.inset ?? 0), q.y, q.w, q.h).data].join(','), r);
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 /** A DOM box in scene pixels. */
-const sceneBox = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / 320; return { x0: (r.left - sc.left) / k, x1: (r.right - sc.left) / k, y0: (r.top - sc.top) / k, y1: (r.bottom - sc.top) / k }; }, sel);
+const sceneBox = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / window.__oq.sceneW; return { x0: (r.left - sc.left) / k, x1: (r.right - sc.left) / k, y0: (r.top - sc.top) / k, y1: (r.bottom - sc.top) / k }; }, sel);
 /** A sprite's pixels from a sheet, decoded in the page: [[x, y, 'r,g,b'], …] for its opaque pixels. */
 const spritePixels = (page, manifestUrl, name) => page.evaluate(async ([url, n]) => {
   const m = await (await fetch(url)).json(), sp = m.sprites[n], img = new Image();
@@ -49,8 +50,8 @@ const spritePixels = (page, manifestUrl, name) => page.evaluate(async ([url, n])
   return out;
 }, [manifestUrl, name]);
 /** How many of a sprite's opaque pixels the scene shows at (x, y). */
-const matches = (page, pixels, x, y) => page.evaluate(([pix, x, y]) => {
-  const g = document.querySelector('#scene').getContext('2d');
+const matches = (page, pixels, x, y) => page.evaluate(([pix, x0, y]) => {
+  const g = document.querySelector('#scene').getContext('2d'), x = x0 + (window.__oq.chapter?.inset ?? 0);
   let n = 0;
   for (const [dx, dy, rgb] of pix) { const d = g.getImageData(x + dx, y + dy, 1, 1).data; if (`${d[0]},${d[1]},${d[2]}` === rgb) n++; }
   return n / pix.length;
@@ -74,8 +75,7 @@ for (const [w, h] of PHONES) {
     assert.ok(box.x0 >= b.x0 - 0.5 && box.x1 <= b.x1 + 1.5 && box.y0 >= b.y0 - 0.5 && box.y1 <= b.y1 + 1.5, `the words lie inside the board: ${JSON.stringify(box)}`);
     const spill = await page.evaluate(() => [...document.querySelectorAll('.wall-box[data-id="theory"] .fit')].some((s) => s.scrollWidth > s.clientWidth + 1));
     assert.equal(spill, false, 'the words wrap inside the box rather than running out of it');
-    const sc = await page.locator('#scene').boundingBox();
-    const tapBoard = () => page.mouse.click(sc.x + (160 / 320) * sc.width, sc.y + (120 / 200) * sc.height);
+    const tapBoard = () => tapRoom(page, 160, 120);
     await tapBoard(); await page.waitForTimeout(150);
     assert.equal(await px(page, ...ringTop(1)), red, 'a tap adds the next ring');
     assert.equal(await px(page, ...ringTop(0)), red, 'and the first stays');
@@ -246,8 +246,7 @@ test('a mark that 404s leaves the title\'s words in place, with no broken-image 
 test('the hero standing at one spot looks the same whether he walked there from the right or from the left', async () => {
   const { ctx, page } = await openGame(browser, server, { query: '?ch=1' });
   await into(1, page);
-  const sc = await page.locator('#scene').boundingBox();
-  const floorTap = (x, y) => page.mouse.click(sc.x + (x / 320) * sc.width, sc.y + (y / 200) * sc.height);
+  const floorTap = (x, y) => tapRoom(page, x, y);
   const settle = async () => { await page.waitForFunction(() => window.__oq.chapter.walking === false, null, { timeout: 9000 }); await page.waitForTimeout(700); };   // past the tap marker
   const start = await ch(page);
   const spotX = start.x - 40, y = start.y;

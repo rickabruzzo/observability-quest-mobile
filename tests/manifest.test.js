@@ -41,8 +41,10 @@ test('the status bar pads for both safe-area insets and stays 20 px', () => {
   assert.match(rule, /height: var\(--status-h\)/);
   assert.match(css, /--status-h: 20px/);
 });
-test('the shell has the Sound button at the top of the left column and the two gate lines', () => {
-  assert.match(html, /<div class="col" id="col-l">\s*<button type="button" id="btn-sound"/);
+test('the shell has one column, on the right, with the Sound icon button, and the two gate lines (brief 21)', () => {
+  assert.doesNotMatch(html, /id="col-l"/, 'no left column');
+  assert.match(html, /<div class="col" id="col-r">\s*<button type="button" id="btn-sound" class="btn-icon" aria-label="Sound on" aria-pressed="true"><img class="icon" src="assets\/ui\/I_sound_on.png" alt="" width="48" height="48"/);
+  assert.match(html, /<div id="area">\s*<div id="scene-box">/, 'the scene sits in the area it is centred in');
   assert.match(html, /Or tap here to turn the screen\./);
   assert.match(html, /Screen not turning\? Switch off rotation lock\./);
 });

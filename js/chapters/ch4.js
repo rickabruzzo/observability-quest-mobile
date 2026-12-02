@@ -12,7 +12,7 @@ export const ROOM = {
   // the floor (brief 11): between the curved console (to x 135) and the old desk (from x 205), from y 140 to the
   // front, plus the strip across the front below y 186; 95 px with his feet on y 172 (the SRE's own height on her
   // line), horizon y 40. The wall of space spans the whole back wall: nowhere on the floor is clear of it.
-  floor: [[136, 140], [204, 140], [204, 186], [319, 186], [319, 199], [0, 199], [0, 186], [136, 186]],
+  floor: [[136, 140], [204, 140], [204, 186], [351, 186], [351, 199], [-32, 199], [-32, 186], [136, 186]],   // the front strip runs into the wide room's new sides (brief 21 D)
   horizonY: 40, anchors: [{ y: 172, h: 95 }],
   fronts: [],
   start: { x: 164, y: 194 },
