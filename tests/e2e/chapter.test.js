@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startServer } from './_server.js';
 import { SCRIPT } from '../../js/script.js';
-import { openGame, pickScenario, ch, run, winOpen, dismiss, tapSpot, toolOpen, promptsShown, prompt, playShortest, inState, pcPick, toPc, solveHc, leavePc, askCto, winLines, deployAndRecover, charitySays, shown, talkToCto, closeCard, pickOption } from './_play.js';
+import { openGame, pickScenario, ch, run, winOpen, dismiss, tapSpot, toolOpen, promptsShown, prompt, playShortest, inState, pcPick, toPc, solveHc, leavePc, askCto, winLines, deployAndRecover, charitySays, shown, talkToCto, closeCard, pickOption, tapRoom } from './_play.js';
 import { readFileSync } from 'node:fs';
 import { CH1 } from '../../js/chapters/ch1.js';
 import { CHAPTERS } from '../../js/chapters/index.js';
@@ -87,7 +87,7 @@ test('the Honeycomb screen: stage 0 drawn on opening, each direct prompt wipes i
     assert.ok(lit > 60, `stage 0 is drawn (pixel sum ${lit})`);
     await dismiss(page); await promptsShown(page);
     const layout = await page.evaluate((P) => {
-      const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / 320, b = document.querySelector('#scene-box').getBoundingClientRect();
+      const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / window.__oq.sceneW, b = document.querySelector('#scene-box').getBoundingClientRect();
       const picRight = c.left + (P.x + P.w + 2) * k, titleBottom = document.querySelector('.tool-title').getBoundingClientRect().bottom;
       return [...document.querySelectorAll('.tool-prompts .prompt')].map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent.slice(0, 20), ok: r.left >= picRight && r.right <= b.right + 0.5 && r.top >= titleBottom && r.bottom <= b.bottom + 0.5 && r.height >= 44 && r.width >= 44 }; });
     }, PIC);
@@ -296,8 +296,7 @@ test('the monitor close-up: the chart once a visit, a tap steps a box, Back and 
   assert.equal((await ch(page)).x, x0, 'no walk');
   const texts = () => page.locator('.mon-box').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   const before = (await page.evaluate(() => window.__oq.chapter.wall.frame)).boxes.map((b) => b.stat);
-  const sc = await page.locator('#scene').boundingBox();
-  await page.mouse.click(sc.x + (125 / 320) * sc.width, sc.y + (140 / 200) * sc.height);    // box 2
+  await tapRoom(page, 125, 140);    // box 2
   const after = (await page.evaluate(() => window.__oq.chapter.wall.frame)).boxes.map((b) => b.stat);
   assert.notEqual(after[1], before[1], 'the tapped box moved on');
   assert.equal(new Set(after).size, 3);
@@ -351,7 +350,7 @@ test('Look gives the look line from where you stand and returns to Use; Help ope
 test('667x375: the entry line pages; the PC menu, the emails and the monitor text stay inside their screens; every target is 44 px', async () => {
   const { ctx, page } = await openGame(browser, server, { w: 667, h: 375, query: '?ch=1' });
   const inside = (sel, area) => page.evaluate(([s, a]) => {
-    const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / 320;
+    const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / window.__oq.sceneW;
     const box = a ? { left: c.left + a.x0 * k - 0.5, right: c.left + (a.x1 + 1) * k + 0.5, top: c.top + a.y0 * k - 0.5, bottom: c.top + (a.y1 + 1) * k + 0.5 } : document.querySelector('#scene-box').getBoundingClientRect();
     return [...document.querySelectorAll(s)].filter((e) => { const r = e.getBoundingClientRect(); return !(r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom); }).map((e) => e.className + ' ' + e.textContent.slice(0, 30));
   }, [sel, area]);
@@ -463,7 +462,7 @@ const talkWindow = (page) => page.evaluate(() => {
   if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) painted++; }
   const fontPx = Math.min(...[...el.querySelectorAll('.msg-line, .msg-name')].map((n) => parseFloat(getComputedStyle(n).fontSize)));
   return { talk: el.classList.contains('talk'), name: name?.textContent ?? null, text: el.dataset.text, fontPx,
-    box: { x: r.left - sc.left, y: r.top - sc.top, w: r.width, h: r.height }, scene: { w: sc.width, h: sc.height },
+    box: { x: r.left - sc.left, y: r.top - sc.top, w: r.width, h: r.height }, scene: { w: sc.width, h: sc.height }, sceneW: window.__oq.sceneW, inset: window.__oq.chapter.inset,
     canvas: c ? { w: c.width, h: c.height, css: c.getBoundingClientRect().height, painted } : null, heroX: window.__oq.chapter.x };
 });
 
@@ -483,8 +482,8 @@ for (const [w, h] of PHONES) {
     assert.ok(m.fontPx >= 14, `font ${m.fontPx}`);
     // inside the scene
     assert.ok(m.box.x >= -0.5 && m.box.y >= -0.5 && m.box.x + m.box.w <= m.scene.w + 0.5 && m.box.y + m.box.h <= m.scene.h + 0.5, JSON.stringify(m.box));
-    const k = m.scene.w / 320;
-    assert.ok(m.box.x + m.box.w <= PATCH.x * k + 0.5, `clear of the CTO: window right ${m.box.x + m.box.w} vs patch ${PATCH.x * k}`);
+    const k = m.scene.w / m.sceneW;                                                   // CSS px per room px; the plate sits `inset` in (brief 21)
+    assert.ok(m.box.x + m.box.w <= (PATCH.x + m.inset) * k + 0.5, `clear of the CTO: window right ${m.box.x + m.box.w} vs patch ${(PATCH.x + m.inset) * k}`);
     // the hero stands at her desk, his head under the top of the scene: the window ends above his shoulders
     const hb = await page.evaluate(() => window.__oq.chapter.heroBox), shoulders = (hb.y + hb.ay + 6 * hb.scale) * k;   // his shoulders: just under the painted figure's anchor (the neck), at his depth
     assert.ok(m.box.y + m.box.h <= shoulders + 0.5, `window bottom ${m.box.y + m.box.h} vs the hero's shoulders ${shoulders}`);
@@ -671,11 +670,12 @@ for (const [w, h] of PHONES) {
       const L = window.__oq.chapter.verdictLayout, sc = document.querySelector('#scene').getBoundingClientRect(), el = document.querySelector('.msg.verdict');
       const r = el.getBoundingClientRect(), g = document.querySelector('#scene').getContext('2d');
       const lit = (x, y, w, h) => { const d = g.getImageData(x, y, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); };   // the share of a region that is picture, not black
-      const k0 = sc.width / 320, winLeft = Math.floor((r.left - sc.left) / k0);
+      const k0 = sc.width / window.__oq.sceneW, winLeft = Math.floor((r.left - sc.left) / k0);
       const columns = []; for (let x = 144; x < Math.min(winLeft, L.dx + L.fullDw); x++) columns.push(lit(x, 150, 1, 50));   // between the face's 45 % and the window
-      return { L, scene: { x: sc.left, y: sc.top, w: sc.width, h: sc.height }, win: { x: r.left, y: r.top, w: r.width, h: r.height }, name: el.querySelector('.msg-name')?.textContent ?? null, text: el.dataset.text, pages: window.__oq.chapter.window.pages, litLow: lit(0, 150, 144, 50), litHigh: lit(0, 0, 144, 20), columns, pastEdge: L.dx + L.fullDw < 320 ? lit(L.dx + L.fullDw, 150, 320 - L.dx - L.fullDw, 50) : 0 };
+      return { L, scene: { x: sc.left, y: sc.top, w: sc.width, h: sc.height }, sceneW: window.__oq.sceneW, win: { x: r.left, y: r.top, w: r.width, h: r.height }, name: el.querySelector('.msg-name')?.textContent ?? null, text: el.dataset.text, pages: window.__oq.chapter.window.pages, litLow: lit(0, 150, 144, 50), litHigh: lit(0, 0, 144, 20), columns, pastEdge: L.dx + L.fullDw < 320 ? lit(L.dx + L.fullDw, 150, 320 - L.dx - L.fullDw, 50) : 0 };
     });
-    const k = m.scene.w / 320;
+    const k = m.scene.w / m.sceneW;
+    assert.equal(m.sceneW, 320, 'the verdict is a 320 picture (brief 21)');
     assert.equal(m.L.dx, 0); assert.equal(m.L.dy + m.L.dh, 200, 'the portrait\'s bottom is the scene\'s bottom edge');
     assert.ok(m.L.dw >= 140 && m.L.dw <= 160, 'the face is centred in the left 45 %');
     assert.ok(m.L.fullDw > m.L.dw, 'the picture is drawn through to its own right edge (brief 14 F)');

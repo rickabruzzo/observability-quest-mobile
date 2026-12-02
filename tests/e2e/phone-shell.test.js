@@ -119,7 +119,7 @@ test('sound: the first tap unlocks one context, it stays one through the intro, 
   await page.click('#btn-sound');
   assert.equal((await soundInfo(page)).state, 'muted');
   assert.equal(await page.getAttribute('#btn-sound', 'aria-pressed'), 'false');
-  assert.equal(await page.locator('#btn-sound .state').innerText(), 'off');
+  assert.match(await page.locator('#btn-sound img').getAttribute('src'), /I_sound_off\.png$/, 'the speaker without its waves (brief 21)');
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__oq?.ready === true);
   assert.equal(await page.getAttribute('#btn-sound', 'aria-pressed'), 'false', 'muted survives a reload');
   assert.equal(await page.evaluate(() => window.__oq.sound.muted), true);
@@ -128,7 +128,7 @@ test('sound: the first tap unlocks one context, it stays one through the intro, 
   assert.equal((await soundInfo(page)).state, 'muted');
   await page.click('#btn-sound');
   assert.equal((await soundInfo(page)).state, 'running');
-  assert.equal(await page.locator('#btn-sound .state').innerText(), 'on');
+  assert.match(await page.locator('#btn-sound img').getAttribute('src'), /I_sound_on\.png$/);
   assert.deepEqual(page.errors, []);
   await ctx.close();
 });
@@ -140,7 +140,7 @@ for (const [w, h] of [[844, 390], [667, 375], [800, 360]]) {
       const b = await box(page, '#btn-sound');
       assert.ok(b, `${screen}: #btn-sound missing`);
       assert.ok(b.x >= 0 && b.y >= 20 && b.x + b.width <= w + 0.5 && b.y + b.height <= h + 0.5, `${screen} ${w}x${h}: off screen ${JSON.stringify(b)}`);
-      assert.ok(b.width >= 44 && b.height >= 44, `${screen} ${w}x${h}: ${b.width}x${b.height}`);
+      assert.ok(b.width >= 56 && b.height >= 56, `${screen} ${w}x${h}: ${b.width}x${b.height}`);   // an icon button's target (brief 21)
       const others = await page.evaluate(() => [...document.querySelectorAll('button, .msg, .tool-prompts, .pc-item, .opt, #name-btn')].filter((e) => e.id !== 'btn-sound' && e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return { id: e.id || e.className, x: r.x, y: r.y, width: r.width, height: r.height }; }));
       for (const o of others) assert.ok(!overlaps(b, o), `${screen} ${w}x${h}: Sound overlaps ${o.id}`);
     };

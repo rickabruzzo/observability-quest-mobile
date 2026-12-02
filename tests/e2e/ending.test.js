@@ -38,7 +38,7 @@ const coda = (page) => page.evaluate(() => ({ ...window.__oq.coda, hero: window.
 const seen = (page) => page.evaluate(() => [...window.__seen]);
 const watchText = (page) => page.evaluate(() => { window.__seen = new Set([document.body.innerText]); new MutationObserver(() => window.__seen.add(document.body.innerText)).observe(document.body, { subtree: true, childList: true, characterData: true }); });
 /** The open narration window's text and box in scene px. */
-const narration = (page) => page.evaluate(() => { const el = document.querySelector('.msg'); if (!el) return null; const sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / 320; return { text: el.dataset.text, bottom: (r.bottom - sc.top) / k, left: (r.left - sc.left) / k, portrait: !!el.querySelector('.msg-portrait') }; });
+const narration = (page) => page.evaluate(() => { const el = document.querySelector('.msg'); if (!el) return null; const sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / window.__oq.sceneW; return { text: el.dataset.text, bottom: (r.bottom - sc.top) / k, left: (r.left - sc.left) / k, portrait: !!el.querySelector('.msg-portrait') }; });
 /** The open window shows the whole of `line` at once: one window a line, no page turned in the middle of a sentence. */
 const whole = (page, line) => page.waitForFunction((want) => { const el = document.querySelector('.msg'); return !!el && !el.classList.contains('more') && el.innerText.replace(/\s+/g, ' ').trim() === want; }, line, { timeout: 5000 });
 const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3), [x, y]);

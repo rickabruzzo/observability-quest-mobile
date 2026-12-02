@@ -73,10 +73,16 @@ export async function charitySays(page) {
   await page.waitForFunction(() => !document.querySelector('#charity'));
   return { head, lines };
 }
+/** The scene's width in its own pixels and, in a room, how far right of its edge the plate's x = 0 is (brief 21). */
+export const scenePx = (page) => page.evaluate(() => ({ W: window.__oq.sceneW, inset: window.__oq.chapter?.inset ?? 0 }));
+/** A tap at a point in the plate's own pixels (room px), wherever the scene is on the page. */
+export async function tapRoom(page, x, y) {
+  const sc = await page.locator('#scene').boundingBox(), { W, inset } = await scenePx(page);
+  await page.mouse.click(sc.x + ((x + inset) * sc.width) / W, sc.y + (y * sc.height) / 200);
+}
 export async function tapSpot(page, id) {
-  const sc = await page.locator('#scene').boundingBox();
   const r = await page.evaluate((i) => window.__oq.chapter.hotspot(i).rect, id);
-  await page.mouse.click(sc.x + ((r.x + r.w / 2) * sc.width) / 320, sc.y + ((r.y + r.h / 2) * sc.height) / 200);
+  await tapRoom(page, r.x + r.w / 2, r.y + r.h / 2);
 }
 export const inState = (page, s, timeout = 9000) => page.waitForFunction((v) => window.__oq.chapter.state === v && !window.__oq.chapter.busy, s, { timeout });
 export const toolOpen = (page, name) => page.waitForFunction((n) => window.__oq.chapter.tool?.name === n && window.__oq.chapter.state === 'tool', name, { timeout: 9000 });

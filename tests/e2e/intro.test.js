@@ -282,7 +282,7 @@ test('the hero\'s box never meets the subtitle\'s box, sitting or standing; sitt
   for (let i = 0; i < 8; i++) { await page.waitForTimeout(300); await tapScene(page); }
   await page.waitForFunction(() => window.__oq.intro.id === 'bedroom' && window.__oq.intro.hero?.box && document.querySelector('.intro-title'));
   const boxes = async () => page.evaluate(() => {
-    const sc = document.querySelector('#scene').getBoundingClientRect(), k = sc.width / 320, t = document.querySelector('.intro-title').getBoundingClientRect();
+    const sc = document.querySelector('#scene').getBoundingClientRect(), k = sc.width / window.__oq.sceneW, t = document.querySelector('.intro-title').getBoundingClientRect();
     const b = window.__oq.intro.hero.box;
     return { raw: b, hero: { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }, sub: { x: t.left - sc.left, y: t.top - sc.top, w: t.width, h: t.height }, pose: b.pose, sitY: window.__oq.intro.hero.sitY, line: window.__oq.intro.hero.blanketLine };
   });

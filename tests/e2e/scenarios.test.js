@@ -122,7 +122,7 @@ for (const n of NS) {
       const { ctx, page } = await openGame(browser, server, { w, h, query: `?ch=${n}` });
       await into(n, page);
       const inside = (sel, area) => page.evaluate(([s, a]) => {
-        const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / 320;
+        const c = document.querySelector('#scene').getBoundingClientRect(), k = c.width / window.__oq.sceneW;
         const box = { left: c.left + a.x0 * k - 0.5, right: c.left + (a.x1 + 1) * k + 0.5, top: c.top + a.y0 * k - 0.5, bottom: c.top + (a.y1 + 1) * k + 0.5 };
         return [...document.querySelectorAll(s)].filter((e) => { const r = e.getBoundingClientRect(); return r.width && !(r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom); }).map((e) => e.className + ' ' + e.textContent.slice(0, 30));
       }, [sel, area]);
@@ -162,7 +162,7 @@ for (const n of NS) {
         const range = document.createRange(); if (name) range.selectNodeContents(name);
         const sc = document.querySelector('#scene').getBoundingClientRect(), box = el.getBoundingClientRect();
         return { talk: el.classList.contains('talk'), name: name?.textContent ?? null, text: el.dataset.text, painted, area: cv ? cv.width * cv.height : 0,
-          nameLines: name ? Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) : 0, boxW: box.width, scale: sc.width / 320,
+          nameLines: name ? Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) : 0, boxW: box.width, scale: sc.width / window.__oq.sceneW, sceneW: window.__oq.sceneW, inset: window.__oq.chapter.inset,
           nameRight: name ? range.getBoundingClientRect().right : 0, boxRight: box.right - parseFloat(getComputedStyle(el).borderRightWidth),
           inScene: box.left >= sc.left - 1 && box.right <= sc.right + 1 && box.top >= sc.top - 1 && box.bottom <= sc.bottom + 1 };
       });
@@ -174,7 +174,7 @@ for (const n of NS) {
       assert.ok(m.nameRight <= m.boxRight, `${w}x${h}: the name runs ${Math.round(m.nameRight - m.boxRight)} px past the window's edge`);
       assert.ok(m.inScene, `${w}x${h}: the window is inside the scene`);
       const patch = JSON.parse(readFileSync(`assets/rooms/ch${n}.json`, 'utf8')).patches[c.room.image];
-      const widest = talkWindow(c.persona.where, patch, m.scale).maxWidth;
+      const widest = talkWindow(c.persona.where, { ...patch, x: patch.x + m.inset }, m.scale, 10, m.sceneW).maxWidth;   // the rule, over the wide room (brief 21)
       if (m.nameLines > 1) assert.ok(m.boxW >= widest - 2, `${w}x${h}: the name wraps onto ${m.nameLines} lines though the window (${Math.round(m.boxW)} px) could be ${widest} px wide`);
       assert.deepEqual(page.errors, []);
       await ctx.close();

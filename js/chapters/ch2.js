@@ -12,7 +12,7 @@ export const ROOM = {
   // the floor (brief 11): the open middle from x 135 to x 260 (the engineer stands at 268–300), from the whiteboard
   // wall at y 138 to the front, plus the strip across the front below y 186; 115 px with his feet on y 170 (the
   // engineer's own height on his own line), horizon y 40
-  floor: [[135, 138], [260, 138], [260, 186], [319, 186], [319, 199], [0, 199], [0, 186], [135, 186]],
+  floor: [[135, 138], [260, 138], [260, 186], [351, 186], [351, 199], [-32, 199], [-32, 186], [135, 186]],   // the front strip runs into the wide room's new sides (brief 21 D)
   horizonY: 40, anchors: [{ y: 170, h: 115 }],
   fronts: [],
   start: { x: 80, y: 194 },            // in front of the cubicle: covers neither the board nor the engineer

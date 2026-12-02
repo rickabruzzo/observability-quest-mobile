@@ -35,7 +35,7 @@ const columns = (page) => page.evaluate(() => [...document.querySelectorAll('.me
     plateBg: getComputedStyle(plate).backgroundColor, nameColor: getComputedStyle(b.querySelector('.mr-name')).color, hookColor: getComputedStyle(hook).color, cursor: getComputedStyle(b).cursor,
   };
 }));
-const sceneBox = (page) => page.evaluate(() => { const q = document.querySelector('#scene-box').getBoundingClientRect(), l = document.querySelector('#col-l').getBoundingClientRect(), r = document.querySelector('#col-r').getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, b: q.bottom, r: q.right, colL: l.right, colR: r.left }; });
+const sceneBox = (page) => page.evaluate(() => { const q = document.querySelector('#scene-box').getBoundingClientRect(), a = document.querySelector('#area').getBoundingClientRect(), r = document.querySelector('#col-r').getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, b: q.bottom, r: q.right, colL: a.left, colR: r.left }; });   // one column, on the right (brief 21)
 
 for (const [w, h] of SIZES) {
   const L = menuLayout(fitStage(w, h).sceneW, fitStage(w, h).sceneH);
@@ -221,7 +221,8 @@ test('Claim: Charity\'s portrait, her header, the clean line, the count line, th
   await page.click('#btn-again');
   await page.waitForFunction(() => document.body.dataset.screen === 'MENU');
   await page.waitForTimeout(400);
-  assert.equal(await page.locator('#btn-menu-claim').innerText(), SCRIPT['complete.show'], 'claimed: the button is "My prize"');
+  assert.equal(await page.locator('#btn-menu-claim').getAttribute('aria-label'), SCRIPT['complete.show'], 'claimed: the button is "My prize"');   // the one column is narrow (brief 21): the short label shows, the name is the whole word
+  assert.ok([SCRIPT['complete.show'], SCRIPT['complete.show.short'] ?? 'Prize'].includes(await page.locator('#btn-menu-claim').innerText()));
   await page.click('#btn-menu-claim');
   await page.waitForFunction(() => document.body.dataset.screen === 'COMPLETE', null, { timeout: 3000 });
   assert.equal(await page.locator('#charity').count(), 0, 'no Charity the second time');
@@ -238,7 +239,7 @@ for (const [w, h] of SIZES) {
     await seeded({ 1: 0 })(page);
     const open = async () => { await page.goto(server.baseURL, { waitUntil: 'load' }); await page.waitForFunction(() => window.__oq?.ready === true); await throughIntro(page); };
     await open();
-    const fits = () => page.evaluate(() => [...document.querySelectorAll('#col-l .btn-sierra, #col-r .btn-sierra')].map((b) => {
+    const fits = () => page.evaluate(() => [...document.querySelectorAll('#col-r .btn-sierra')].map((b) => {
       const shown = [...b.querySelectorAll('.long, .short')].find((s) => getComputedStyle(s).display !== 'none');
       const B = b.getBoundingClientRect(), T = shown.getBoundingClientRect();
       return { id: b.id, text: shown.textContent, inside: T.left >= B.left - 0.5 && T.right <= B.right + 0.5, label: b.getAttribute('aria-label') };

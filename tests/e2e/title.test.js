@@ -27,7 +27,7 @@ async function open(w = 844, h = 390, { reduced = false, init = null } = {}) {
 const loaded = (page) => page.waitForFunction(() => window.__oq.title?.loaded === true, null, { timeout: 9000 });
 const px = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector('#scene').getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3), [x, y]);
 /** A DOM box in scene pixels (320×200), and in CSS px. */
-const sceneBox = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / 320; return { x: (r.left - sc.left) / k, y: (r.top - sc.top) / k, w: r.width / k, h: r.height / k, css: { x: r.left, y: r.top, w: r.width, h: r.height }, k, sc: { x: sc.left, y: sc.top, w: sc.width, h: sc.height } }; }, sel);
+const sceneBox = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect(), k = sc.width / window.__oq.sceneW; return { x: (r.left - sc.left) / k, y: (r.top - sc.top) / k, w: r.width / k, h: r.height / k, css: { x: r.left, y: r.top, w: r.width, h: r.height }, k, sc: { x: sc.left, y: sc.top, w: sc.width, h: sc.height } }; }, sel);
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 for (const [w, h] of PHONES) {
@@ -45,7 +45,7 @@ for (const [w, h] of PHONES) {
       { cls: 'title-layer title-glow', alt: '', src: 'T_wordmark_glow.png', ok: true, nw: 194, nh: 68 },
       { cls: 'title-layer title-letters', alt: 'Observability Quest I', src: 'T_wordmark.png', ok: true, nw: 194, nh: 68 }], 'the glow under the letters');
     for (const sel of ['.title-glow', '.title-letters']) {
-      const b = await sceneBox(page, sel), want = { x: b.sc.x + (M.layer.x / 320) * b.sc.w, y: b.sc.y + (M.layer.y / 200) * b.sc.h, w: (M.layer.w / 320) * b.sc.w, h: (M.layer.h / 200) * b.sc.h };
+      const b = await sceneBox(page, sel), want = { x: b.sc.x + M.layer.x * b.k, y: b.sc.y + (M.layer.y / 200) * b.sc.h, w: M.layer.w * b.k, h: (M.layer.h / 200) * b.sc.h };
       for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(b.css[k] - want[k]) <= 1, `${sel} ${k}: ${b.css[k]} vs ${want[k]}`);
       assert.ok(b.x <= M.letters.x && b.x + b.w >= M.letters.x + M.letters.w, 'the layer holds the letters (and their clear margin)');
       assert.ok(M.letters.x + M.letters.w <= M.frame.x, `the letters' right edge (${M.letters.x + M.letters.w}) is left of the window frame (${M.frame.x})`);
@@ -105,7 +105,7 @@ test('glints run across the letters: one at a time, each centred on its place in
       if (!el) return { missing: true };
       const cs = getComputedStyle(el), sc = document.querySelector('#scene').getBoundingClientRect(), r = el.getBoundingClientRect();
       const shown = cs.display !== 'none' && cs.visibility !== 'hidden';
-      return { g, shown, cx: r.left + r.width / 2 - sc.left, cy: r.top + r.height / 2 - sc.top, w: r.width, h: r.height, sw: sc.width, sh: sc.height,
+      return { g, shown, cx: r.left + r.width / 2 - sc.left, cy: r.top + r.height / 2 - sc.top, w: r.width, h: r.height, sw: sc.width, sh: sc.height, k: sc.width / window.__oq.sceneW,
         inside: r.left >= sc.left - 0.5 && r.top >= sc.top - 0.5 && r.right <= sc.right + 0.5 && r.bottom <= sc.bottom + 0.5,
         posX: parseFloat(cs.backgroundPositionX), image: cs.backgroundImage, sizeX: cs.backgroundSize, render: cs.imageRendering };
     });
@@ -113,9 +113,9 @@ test('glints run across the letters: one at a time, each centred on its place in
     if (!s.g) { assert.equal(s.shown, false, 'between glints nothing shows'); none++; continue; }
     assert.equal(s.shown, true);
     const [x, y] = G.points[s.g.point];                     // the frame's centre pixel sits on this pixel of the layer
-    const wantX = ((L.x + x * L.scale) / 320) * s.sw, wantY = ((L.y + y * L.scale) / 200) * s.sh;
+    const wantX = (L.x + x * L.scale) * s.k, wantY = ((L.y + y * L.scale) / 200) * s.sh;
     assert.ok(Math.abs(s.cx - wantX) <= 1 && Math.abs(s.cy - wantY) <= 1, `place ${s.g.point}: centre ${s.cx}, ${s.cy} vs ${wantX}, ${wantY}`);
-    assert.ok(Math.abs(s.w - ((G.size * L.scale) / 320) * s.sw) <= 1 && Math.abs(s.h - ((G.size * L.scale) / 200) * s.sh) <= 1, 'a glint pixel is the size of a letter pixel');
+    assert.ok(Math.abs(s.w - G.size * L.scale * s.k) <= 1 && Math.abs(s.h - ((G.size * L.scale) / 200) * s.sh) <= 1, 'a glint pixel is the size of a letter pixel');
     assert.ok(Math.abs(s.posX - (s.g.frame / (G.frames - 1)) * 100) < 0.1, `frame ${s.g.frame} of the strip is the one showing (${s.posX}%)`);
     assert.ok(s.image.includes('T_glint.png') && s.render === 'pixelated');
     assert.ok(s.inside, 'the whole sparkle is inside the scene');

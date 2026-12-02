@@ -2,6 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startServer, windowed } from './_server.js';
+import { COL_W } from '../../js/engine/stage.js';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -26,15 +27,18 @@ async function assertOnScreen(page, sel, w, h) {
 }
 
 for (const [w, h] of [[844, 390], [667, 375], [932, 430], [800, 360], [1024, 768], [1180, 820], [1280, 800]]) {
-  test(`${w}x${h}: scene is 16:10 under the bar, columns >= 56, START on screen`, async () => {
+  test(`${w}x${h}: the scene is 16:10 under the bar, centred left of the one column (brief 21), START and Sound on screen`, async () => {
     const { ctx, page } = await open(w, h, w >= 1024 ? { isMobile: false, hasTouch: false } : {});
-    const sb = await box(page, '#statusbar'), sc = await box(page, '#scene'), cl = await box(page, '#col-l');
+    const sb = await box(page, '#statusbar'), sc = await box(page, '#scene'), cr = await box(page, '#col-r'), area = await box(page, '#area');
     assert.equal(Math.round(sb.height), 20);
     assert.ok(Math.abs(sc.width / sc.height - 1.6) < 0.02, `ratio ${sc.width / sc.height}`);
     assert.ok(sc.y >= 20 && sc.y + sc.height <= h + 1, `scene y ${sc.y} h ${sc.height}`);
-    assert.ok(cl.width >= 56, `col ${cl.width}`);
-    assert.ok(sc.x + sc.width <= w + 0.5, `scene overflows: ${sc.x + sc.width} > ${w}`);
+    assert.equal(await page.locator('#col-l').count(), 0, 'no left column');
+    assert.equal(Math.round(cr.width), COL_W, `col ${cr.width}`); assert.ok(Math.round(cr.x + cr.width) === w, 'the column is at the right edge');
+    assert.ok(sc.x >= area.x - 0.5 && sc.x + sc.width <= area.x + area.width + 0.5 && sc.x + sc.width <= cr.x + 0.5, `scene overflows: ${JSON.stringify(sc)}`);
+    assert.ok(Math.abs((sc.x + sc.width / 2) - (area.x + area.width / 2)) <= 1, 'centred in the space left of the column');
     await assertOnScreen(page, '#btn-start', w, h);
+    await assertOnScreen(page, '#btn-sound', w, h);
     assert.equal(await page.evaluate(() => document.body.dataset.screen), 'TITLE');
     await ctx.close();
   });
