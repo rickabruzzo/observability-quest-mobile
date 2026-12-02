@@ -2,7 +2,7 @@
 // portrait moves. Pure functions in js/engine/conversation.js; the DOM is js/engine/window.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { speakerOf, personaLine, portraitFrame, FRAME_MS, PORTRAIT_CROP, talkWindow, TALK_LINES, HEAD_CLEAR } from '../js/engine/conversation.js';
+import { speakerOf, personaLine, portraitFrame, FRAME_MS, PORTRAIT_CROP, talkWindow, TALK_LINES, NARRATE_LINES, HEAD_CLEAR } from '../js/engine/conversation.js';
 import { SCRIPT } from '../js/script.js';
 import { CH1 } from '../js/chapters/ch1.js';
 
@@ -80,4 +80,8 @@ test('the window sits where it hides the persona least: beside their patch, at t
 
 test('every conversation window takes two lines, the fewest any room needs to clear the hero\'s head', () => {
   assert.equal(TALK_LINES, 2); assert.equal(HEAD_CLEAR, 2);
+});
+
+test('the room\'s narration takes three lines, the height of a persona\'s window (its name and two lines)', () => {
+  assert.equal(NARRATE_LINES, TALK_LINES + 1);
 });

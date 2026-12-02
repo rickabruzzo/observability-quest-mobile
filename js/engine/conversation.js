@@ -52,5 +52,15 @@ export function talkWindow(where, patch, scale, margin = 10, sceneW = 320) {
  * relative smallest and use that as a basis for the others." So every persona's window is that size.
  */
 export const TALK_LINES = 2;
+/**
+ * The room's narration (a line that is not the persona speaking, with the room behind it) opens where the persona's
+ * window does, and three lines tall: no name line, so three lines are the height of a persona's window (its name and
+ * two lines), which clears his head as theirs does. Rick, 2026-12-01: "move those boxes off into a corner that doesn't
+ * cover the character or the NPC."
+ */
+export const NARRATE_LINES = 3;
+/** And never wider than half the room (room px): room 2's window ran 207 px across the system map; Rick: "too big and
+ * dominates the screen. Lets shrink the width some." The guitar room's, which he liked, was 165. */
+export const NARRATE_W = 160;
 /** Clear of his head means the window's outline ends at least this many CSS px above the top of his hair (brief 18). */
 export const HEAD_CLEAR = 2;
