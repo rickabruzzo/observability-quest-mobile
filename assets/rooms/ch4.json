@@ -141,5 +141,13 @@
    "w": 18,
    "h": 18
   }
+ },
+ "wide": {
+  "R4_ops_room": {
+   "image": "R4_ops_room_wide.png",
+   "w": 384,
+   "h": 200,
+   "inset": 32
+  }
  }
 }

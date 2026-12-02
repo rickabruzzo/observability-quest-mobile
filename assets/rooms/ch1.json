@@ -17,5 +17,13 @@
    "w": 76,
    "h": 104
   }
+ },
+ "wide": {
+  "R1_exec_floor": {
+   "image": "R1_exec_floor_wide.png",
+   "w": 384,
+   "h": 200,
+   "inset": 32
+  }
  }
 }

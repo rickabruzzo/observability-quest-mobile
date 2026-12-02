@@ -45,6 +45,13 @@ _SOURCES = {
 }
 LOOK = 'era'
 
+# The rooms 384 wide (art brief 13; Rick, 2026-12-01: "We can expand the room too ... so it feels a bit less
+# cramped"): each room plate extended 32 game px on both sides, its middle the plate pixel for pixel. Built beside
+# the room under its own name; the manifest's `wide` entry says where the plate sits in it (`inset`), so every
+# position the chapters give stays in the plate's own pixels.
+WIDE = 'art-drops/2026-12-01-icons-and-wider-rooms'
+WIDE_INSET = 32
+
 # Art that is not part of a room's own drop (art brief 04, Rick's play-through of 2026-11-14), the same in both
 # looks because none of it holds a figure:
 #   extra    whole plates, built like a room's own: {name: 640x400 file}
@@ -77,6 +84,7 @@ def rooms(look):
     """The chapters of one look: where each one's files are, its plates and its edits."""
     return {ch: {'src': _SOURCES[look][ch][0], 'exact': _SOURCES[look][ch][1], 'plates': list(plates), 'edits': {n: room for n in edits},
                  **_EXTRA.get(ch, {})}
+            | {'wide': {plates[0]: f'{WIDE}/{plates[0]}_wide.png'}}
             for ch, (plates, room, edits) in _FILES.items()}
 
 
@@ -166,11 +174,13 @@ def _save_sprites(img, path, colours=255):
     im.save(path, optimize=True, transparency=len(pal))
 
 
-def build(src, out, name, plates, edits, crops=None, exact=False, extra=None, sprites=None):
+def build(src, out, name, plates, edits, crops=None, exact=False, extra=None, sprites=None, wide=None):
     """Builds one chapter's room art into `out`; returns (and writes) its manifest. `crops` cuts a named picture
     (and any edit of it) to a 16:10 window of its source, (x0, y0, x1, y1), before it is shrunk. `exact` keeps
     every pixel an edit changed (see the top of this file). `extra` and `sprites` are the art from outside the
-    room's own drop (see _EXTRA): plates, and sprite sheets the manifest lists under `sprites`."""
+    room's own drop (see _EXTRA): plates, and sprite sheets the manifest lists under `sprites`. `wide` is
+    {plate: the plate extended on both sides, 2*WIDE_INSET game px wider}: built as `<plate>_wide.png` with the
+    built plate as its middle exactly and only the sides colour-cut, listed under `wide`."""
     os.makedirs(out, exist_ok=True)
     crops = crops or {}
     for n, (x0, y0, x1, y1) in crops.items():
@@ -207,6 +217,17 @@ def build(src, out, name, plates, edits, crops=None, exact=False, extra=None, sp
         img, at = pack([(s['name'], shrink(Image.open(os.path.join(ROOT, s['file'])), s['shrink'], s.get('outline'))) for s in items])
         _save_sprites(img, os.path.join(out, sheet + '.png')); m['images'][sheet] = sheet + '.png'
         m.setdefault('sprites', {}).update({n: {'image': sheet, 'x': x, 'y': y, 'w': w, 'h': h} for n, (x, y, w, h) in at.items()})
+    for n, f in (wide or {}).items():
+        raw = Image.open(f if os.path.isabs(f) else os.path.join(ROOT, f)).convert('RGB')
+        big = raw.resize((raw.width // 2, raw.height // 2), Image.NEAREST)  # as downsample halves a plate: the middle starts on an even column, so it picks the plate's own pixels
+        mid = np.asarray(done[n].convert('RGB')); i = WIDE_INSET
+        if big.size != (mid.shape[1] + 2 * i, mid.shape[0]): raise ValueError(f'{n}: the wide plate is {big.size}, not {mid.shape[1] + 2 * i}x{mid.shape[0]}')
+        b = np.asarray(big.convert('RGB'))
+        if (b[:, i:-i] != np.asarray(load(n).convert('RGB'))).mean() > 0.001: raise ValueError(f'{n}: the wide plate\'s middle is not the plate')
+        sides = np.asarray(quantise(Image.fromarray(np.ascontiguousarray(np.hstack([b[:, :i], b[:, -i:]])), 'RGB'), 64).convert('RGB'))
+        px = np.hstack([sides[:, :i], mid, sides[:, i:]])
+        _save(Image.fromarray(px, 'RGB'), os.path.join(out, f'{n}_wide.png'))
+        m.setdefault('wide', {})[n] = {'image': f'{n}_wide.png', 'w': px.shape[1], 'h': px.shape[0], 'inset': i}
     with open(os.path.join(out, name + '.json'), 'w') as f: json.dump(m, f, indent=1); f.write('\n')
     return m
 
@@ -261,6 +282,6 @@ if __name__ == '__main__':
     for name, r in rooms(look).items():
         src = os.path.join(ROOT, r['src'])
         if not os.path.exists(os.path.join(src, r['plates'][0] + '.png')): print(f'{name}: sources not in this checkout ({r["src"]}); left as built'); continue
-        build(src, os.path.join(ROOT, OUT), name, r['plates'], r['edits'], r.get('crops'), r.get('exact', False), r.get('extra'), r.get('sprites'))
+        build(src, os.path.join(ROOT, OUT), name, r['plates'], r['edits'], r.get('crops'), r.get('exact', False), r.get('extra'), r.get('sprites'), r.get('wide'))
     build_cards(os.path.join(ROOT, 'assets/cards'))
     print('marks:', ', '.join(build_marks()))

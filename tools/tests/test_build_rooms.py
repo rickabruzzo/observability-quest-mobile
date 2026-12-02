@@ -302,3 +302,43 @@ def test_the_brand_marks_are_built_whole_for_the_tool_screens():
         solid = b[..., 3] == 255
         assert np.abs(a[..., :3].astype(int) - b[..., :3].astype(int))[solid].mean() < 4   # and its colours, within the palette's reach
         assert os.path.getsize(path) < 12_000
+
+
+# ---- the wider rooms (art brief 13; Rick, 2026-12-01: 384 wide, the extra on both sides, the middle untouched) ----
+
+def test_a_wide_plate_is_the_built_plate_in_the_middle_with_its_own_sides(tmp_path):
+    """The room the game draws today is the middle of the wide one, pixel for pixel: the patches (the persona's talk
+    and blink frames) are cut against it and still line up. Only the 32 new columns each side are colour-cut here.
+    The wide picture has its own name, so the game is unchanged until it reads the manifest's `wide` entry."""
+    src = _src(tmp_path); wide_src = tmp_path / 'wide'; wide_src.mkdir()
+    w = Image.new('RGB', (768, 400), (90, 40, 10)); w.paste(Image.open(src / 'P.png'), (64, 0)); w.save(wide_src / 'P_wide.png')
+    out = tmp_path / 'out'
+    m = br.build(str(src), str(out), 'chX', plates=['P'], edits={'E1': 'P'}, wide={'P': str(wide_src / 'P_wide.png')})
+    assert m['size'] == [320, 200] and m['images']['P'] == 'P.png'            # the room as it is, still there
+    assert m['wide'] == {'P': {'image': 'P_wide.png', 'w': 384, 'h': 200, 'inset': 32}}
+    a, b = np.asarray(Image.open(out / 'P_wide.png').convert('RGB')), np.asarray(Image.open(out / 'P.png').convert('RGB'))
+    assert a.shape == (200, 384, 3)
+    assert np.array_equal(a[:, 32:352], b)                                    # the middle is the built plate exactly
+    assert (a[:, :32] == (90, 40, 10)).all() and (a[:, 352:] == (90, 40, 10)).all()
+    assert m['patches']['P'] == br.build(str(src), str(tmp_path / 'o2'), 'chY', plates=['P'], edits={'E1': 'P'})['patches']['P']   # patches in the plate's own pixels
+
+
+def test_a_wide_plate_whose_middle_is_not_the_plate_is_refused(tmp_path):
+    src = _src(tmp_path); w = Image.new('RGB', (768, 400), (90, 40, 10)); w.save(tmp_path / 'bad.png')
+    try:
+        br.build(str(src), str(tmp_path / 'out'), 'chX', plates=['P'], edits={}, wide={'P': str(tmp_path / 'bad.png')})
+    except ValueError as e: assert 'middle' in str(e)
+    else: raise AssertionError('a wide plate with another middle was built')
+
+
+def test_the_five_rooms_are_listed_wide_and_built():
+    assert br.WIDE == 'art-drops/2026-12-01-icons-and-wider-rooms'
+    for ch, r in br.rooms(br.LOOK).items():
+        room = r['plates'][0]
+        assert r['wide'] == {room: f'{br.WIDE}/{room}_wide.png'}, ch
+        m = json.load(open(os.path.join(br.ROOT, br.OUT, ch + '.json')))
+        e = m['wide'][room]
+        assert e == {'image': f'{room}_wide.png', 'w': 384, 'h': 200, 'inset': 32}, ch
+        a = np.asarray(Image.open(os.path.join(br.ROOT, br.OUT, e['image'])).convert('RGB'))
+        b = np.asarray(Image.open(os.path.join(br.ROOT, br.OUT, m['images'][room])).convert('RGB'))
+        assert a.shape == (200, 384, 3) and np.array_equal(a[:, 32:352], b), ch
